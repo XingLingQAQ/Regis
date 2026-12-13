@@ -85,11 +85,14 @@ fn assert_pipe_identity_and_dacl(pipe: &std::fs::File, expected_session: u32) {
         LocalFree(sddl.cast());
         LocalFree(descriptor);
     }
+    let sid = regis_app::platform::current_sid().unwrap();
+    let expected_trustee = if sid.ends_with("-500") {
+        "LA"
+    } else {
+        sid.as_str()
+    };
     assert_eq!(text.matches("(A;").count(), 1, "{text}");
-    assert!(
-        text.contains(&regis_app::platform::current_sid().unwrap()),
-        "{text}"
-    );
+    assert!(text.contains(expected_trustee), "{text}");
 }
 
 #[test]
