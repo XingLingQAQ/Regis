@@ -74,6 +74,19 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         },
     )?;
 
+    let replace_w = 56.0;
+    let replace_rect = Rect::new(action_rect.x - 6.0 - replace_w, top_y, replace_w, 28.0);
+    p.button(
+        replace_rect,
+        "替换",
+        HitTarget::OpenFindReplace,
+        if p.state.search_results.is_empty() {
+            ButtonStyle::Disabled
+        } else {
+            ButtonStyle::Normal
+        },
+    )?;
+
     let seg_w = if r.width < 540.0 { 152.0 } else { 184.0 };
     let seg_rect = Rect::new(r.x + 16.0, top_y, seg_w, 28.0);
     p.segmented_tabs(
@@ -103,7 +116,7 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         },
     };
     let status_x = seg_rect.right() + 12.0;
-    let status_w = (action_rect.x - status_x - 8.0).max(0.0);
+    let status_w = (replace_rect.x - status_x - 8.0).max(0.0);
     if status_w > 48.0 {
         p.text(
             &status,

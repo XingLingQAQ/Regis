@@ -109,6 +109,8 @@ pub struct WriteSession<'a> {
     pub pipeline: WritePipeline<'a>,
     pub expert: ExpertMode,
     pub redo: Vec<UndoRecord>,
+    pub undo_batches: Vec<Vec<u64>>,
+    pub redo_batches: Vec<usize>,
 }
 
 impl<'a> WriteSession<'a> {
@@ -130,7 +132,61 @@ impl<'a> WriteSession<'a> {
             ),
             expert: ExpertMode::Disabled,
             redo: vec![],
+            undo_batches: vec![],
+            redo_batches: vec![],
         }
+    }
+
+    pub fn record_undo_batch(&mut self, ids: Vec<u64>) {
+        if ids.len() > 1 {
+            self.undo_batches.push(ids);
+        }
+        self.prune_undo_batches();
+    }
+
+    pub fn prune_undo_batches(&mut self) {
+        let history = self.pipeline.history();
+        for batch in &mut self.undo_batches {
+            batch.retain(|id| history.get(*id).is_ok());
+        }
+        self.undo_batches.retain(|batch| batch.len() > 1);
+    }
+
+    /// Returns the IDs to undo in execution order (reverse of commit order) for a single `Ctrl+Z`.
+    pub fn next_undo_ids(&self) -> RegResult<Vec<u64>> {
+        let last_id = self
+            .pipeline
+            .history()
+            .records()
+            .next_back()
+            .ok_or(regis_core::RegError::EmptyHistory("undo"))?
+            .id;
+        if let Some(batch) = self
+            .undo_batches
+            .iter()
+            .rev()
+            .find(|batch| batch.contains(&last_id))
+        {
+            let mut ids: Vec<u64> = batch
+                .iter()
+                .copied()
+                .filter(|id| self.pipeline.history().get(*id).is_ok())
+                .collect();
+            ids.reverse();
+            if !ids.is_empty() {
+                return Ok(ids);
+            }
+        }
+        Ok(vec![last_id])
+    }
+
+    pub fn next_redo_count(&self) -> usize {
+        self.redo_batches
+            .last()
+            .copied()
+            .unwrap_or(1)
+            .min(self.redo.len())
+            .max(usize::from(!self.redo.is_empty()))
     }
 
     pub(crate) fn capture(&self, roots: &[regis_core::CanonicalPath]) -> RegResult<CapturedState> {
@@ -146,6 +202,7 @@ impl<'a> WriteSession<'a> {
         let context = confirmed(&operation, caller, self.expert, allow_loss);
         let id = self.pipeline.execute(operation.into(), &context)?;
         self.redo.clear();
+        self.redo_batches.clear();
         Ok(id)
     }
 
@@ -161,6 +218,7 @@ impl<'a> WriteSession<'a> {
             .pipeline
             .execute_if_unchanged(operation.into(), &context, before)?;
         self.redo.clear();
+        self.redo_batches.clear();
         Ok(id)
     }
 
@@ -189,6 +247,11 @@ impl<'a> WriteSession<'a> {
     }
 
     pub fn redo(&mut self, allow_loss: bool) -> RegResult<()> {
+        let _ = self.redo_one(allow_loss)?;
+        Ok(())
+    }
+
+    pub fn redo_one(&mut self, allow_loss: bool) -> RegResult<u64> {
         let record = self
             .redo
             .last()
@@ -212,7 +275,23 @@ impl<'a> WriteSession<'a> {
         if let (Some(next), Some(after)) = (self.redo.last_mut(), after) {
             next.before = after;
         }
-        Ok(())
+        Ok(id)
+    }
+
+    pub fn redo_batch(&mut self, allow_loss: bool) -> RegResult<Vec<u64>> {
+        let count = self.next_redo_count();
+        if count == 0 {
+            return Err(regis_core::RegError::EmptyHistory("redo"));
+        }
+        let mut ids = Vec::with_capacity(count);
+        for _ in 0..count {
+            ids.push(self.redo_one(allow_loss)?);
+        }
+        if self.redo_batches.last().copied() == Some(count) {
+            self.redo_batches.pop();
+        }
+        self.record_undo_batch(ids.clone());
+        Ok(ids)
     }
 
     pub fn recover(&mut self, choice: RecoveryChoice, allow_loss: bool) -> RegResult<()> {

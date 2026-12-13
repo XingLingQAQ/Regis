@@ -31,9 +31,10 @@ pub use diagnostics::{
     AppCatalog, AppFootprintCollector, AppScanRoots, BloatAnalyzer, BloatScanReport,
     DeadReferenceLinter, DeadReferenceScanReport, IndexMeta, IndexPhase, IndexProgress,
     IndexedKeyEntry, REGISTRY_INDEX_DB_SCHEMA_VERSION, REGISTRY_INDEX_SCHEMA_VERSION,
-    RegistryIndex, RegistryIndexDb, RegistryIndexer, SkippedScanEntry,
+    RegistryIndex, RegistryIndexDb, RegistryIndexer, ResolvedFileTarget, SkippedScanEntry,
     classify_local_value_target, classify_value_target, default_index_cache_path,
-    default_index_db_path, remove_legacy_json_cache,
+    default_index_db_path, remove_legacy_json_cache, resolve_local_value_file_target,
+    resolve_value_file_target,
 };
 pub use memory::{KeyFlags, MemoryBackend};
 #[cfg(windows)]

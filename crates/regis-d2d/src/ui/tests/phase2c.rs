@@ -250,12 +250,18 @@ fn copy_bookmark_refresh_and_rename_follow_the_current_context() {
     view.activate(HitTarget::Value(1));
     view.drain_commands();
     key(&mut view, b'C' as u32, CTRL);
-    assert_eq!(view.drain_commands(), [UiCommand::CopyText("0".into())]);
+    assert_eq!(
+        view.drain_commands(),
+        [UiCommand::CopyValues {
+            path: view.state.path().to_owned(),
+            names: vec![view.state.current_values[1].value.name.clone()],
+        }]
+    );
     view.state.keyboard_focus = Some(HitTarget::Tree(3));
     key(&mut view, b'C' as u32, CTRL);
     assert_eq!(
         view.drain_commands(),
-        [UiCommand::CopyText(view.state.tree_nodes[3].path.clone())]
+        [UiCommand::CopySubkey(view.state.tree_nodes[3].path.clone())]
     );
     key(&mut view, b'D' as u32, CTRL);
     plain(&mut view, 0x74);

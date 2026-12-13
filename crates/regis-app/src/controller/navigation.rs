@@ -1,7 +1,7 @@
 use super::*;
 use regis_core::{
     RegResult,
-    decoder::{decode_filetime, parse_clsid_jump},
+    decoder::{decode_filetime, extract_guids, parse_clsid_jump, parse_registry_path_jump},
     model::{AclSummary, KeyMeta},
 };
 
@@ -298,6 +298,29 @@ impl AppController<'_> {
         }
     }
 
+    pub(super) fn jump_clsid(&mut self, state: &mut UiState, input: &str) -> AppResult<()> {
+        let Some(guid) = extract_guids(input).into_iter().next() else {
+            self.toast(state, format!("未能识别有效的 CLSID：{input}"), false);
+            return Ok(());
+        };
+        let candidates = [
+            RegPath::parse(&format!(r"HKEY_CLASSES_ROOT\CLSID\{guid}"))?,
+            RegPath::parse(&format!(r"HKEY_CLASSES_ROOT\WOW6432Node\CLSID\{guid}"))?,
+            RegPath::parse(&format!(r"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{guid}"))?,
+        ];
+        for candidate in &candidates {
+            if self.backend.get_key_meta(candidate).is_ok() {
+                return self.navigate(state, candidate.clone(), true);
+            }
+        }
+        self.toast(
+            state,
+            format!("未找到 CLSID 键 {guid}（已检查 HKCR\\CLSID、WOW6432Node 与 HKLM\\SOFTWARE\\Classes\\CLSID）"),
+            false,
+        );
+        Ok(())
+    }
+
     pub(super) fn navigate(
         &mut self,
         state: &mut UiState,
@@ -338,33 +361,58 @@ impl AppController<'_> {
             .into_iter()
             .map(|value| {
                 cancel.check()?;
-                let status = match &canonical {
+                let (status, resolved_file) = match &canonical {
                     Some(canonical_path) => {
-                        match regis_backend::classify_local_value_target(
+                        match regis_backend::resolve_local_value_file_target(
                             canonical_path,
                             &value.data,
                         ) {
-                            Ok(regis_core::model::TargetStatus::Exists) => {
-                                regis_d2d::ui::TargetStatus::Exists
+                            Ok(Some(resolved)) => {
+                                let ui_status = match resolved.status {
+                                    regis_core::model::TargetStatus::Exists => {
+                                        regis_d2d::ui::TargetStatus::Exists
+                                    }
+                                    regis_core::model::TargetStatus::Missing => {
+                                        regis_d2d::ui::TargetStatus::Missing
+                                    }
+                                    regis_core::model::TargetStatus::Unknown => {
+                                        regis_d2d::ui::TargetStatus::Unknown
+                                    }
+                                };
+                                (ui_status, Some(resolved.path))
                             }
-                            Ok(regis_core::model::TargetStatus::Missing) => {
-                                regis_d2d::ui::TargetStatus::Missing
+                            Ok(None) | Err(RegError::InvalidPath(_)) => {
+                                (regis_d2d::ui::TargetStatus::Unknown, None)
                             }
-                            Ok(regis_core::model::TargetStatus::Unknown)
-                            | Err(RegError::InvalidPath(_)) => regis_d2d::ui::TargetStatus::Unknown,
                             Err(error) => return Err(AppError::from(error)),
                         }
                     }
-                    None => regis_d2d::ui::TargetStatus::Unknown,
+                    None => (regis_d2d::ui::TargetStatus::Unknown, None),
                 };
                 let mut result = ValueState::new(value);
                 targets.insert(result.value.name.clone(), status);
+                if let Some(file_path) = resolved_file {
+                    result.cards.push(DecodeCard {
+                        kind: SemanticKind::FilePath,
+                        title: "关联文件".into(),
+                        text: file_path.clone(),
+                        jump: Some(file_path),
+                    });
+                }
                 if let Some(jump) = parse_clsid_jump(&result.preview) {
                     result.cards.push(DecodeCard {
                         kind: SemanticKind::Clsid,
                         title: "CLSID".into(),
                         text: jump.to_string(),
                         jump: Some(jump.to_string()),
+                    });
+                }
+                if let Some(reg_path) = parse_registry_path_jump(&result.preview) {
+                    result.cards.push(DecodeCard {
+                        kind: SemanticKind::RegistryPath,
+                        title: "注册表路径".into(),
+                        text: reg_path.to_string(),
+                        jump: Some(reg_path.to_string()),
                     });
                 }
                 Ok(result)

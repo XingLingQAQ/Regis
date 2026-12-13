@@ -402,6 +402,8 @@ impl UiState {
             TextFocus::ConfirmName => &self.confirm_name,
             TextFocus::AppSearch => &self.app_filter.app_query,
             TextFocus::AppResultFilter => &self.app_filter.result_query,
+            TextFocus::ReplaceFind => &self.find_replace.find,
+            TextFocus::ReplaceWith => &self.find_replace.replace,
             TextFocus::Inspector(field) => self.inspector_draft.as_ref()?.buffer(field),
         })
     }
@@ -451,6 +453,14 @@ impl UiState {
             Some(TextFocus::NewValueData) => {
                 self.new_value_data = text;
                 self.form_error = None;
+            }
+            Some(TextFocus::ReplaceFind) => {
+                self.find_replace.find = text;
+                self.find_replace.error = None;
+            }
+            Some(TextFocus::ReplaceWith) => {
+                self.find_replace.replace = text;
+                self.find_replace.error = None;
             }
             Some(TextFocus::Inspector(field)) => {
                 let draft = self

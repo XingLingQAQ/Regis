@@ -10,6 +10,7 @@ use std::{
 
 const BOOKMARKS_FILE: &str = "bookmarks.json";
 const SESSION_FILE: &str = "session.json";
+const UNDO_BATCHES_FILE: &str = "undo-batches.json";
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -121,4 +122,18 @@ pub(super) fn save_session(
         active_tab: active_tab.min(tabs.len().saturating_sub(1)),
     };
     write_json_atomic(&directory.join(SESSION_FILE), &saved)
+}
+
+pub(super) fn load_undo_batches(directory: &Path) -> AppResult<Vec<Vec<u64>>> {
+    let path = directory.join(UNDO_BATCHES_FILE);
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+pub(super) fn save_undo_batches(directory: &Path, batches: &[Vec<u64>]) -> AppResult<()> {
+    write_json_atomic(&directory.join(UNDO_BATCHES_FILE), &batches)
 }

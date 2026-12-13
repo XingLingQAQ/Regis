@@ -32,6 +32,11 @@ impl UiState {
                     .parse::<regis_core::RegPath>()
                     .is_ok_and(|p| p.mirror_hklm_hkcu().is_some());
                 let bookmarked = self.bookmarks.iter().any(|b| b.path == *path);
+                let paste_label = match self.internal_clipboard {
+                    Some(ClipboardItemKind::Key) => "粘贴子键到此处",
+                    Some(ClipboardItemKind::Values(_)) => "粘贴值到此处",
+                    None => "粘贴到此处",
+                };
                 vec![
                     item(
                         if expanded { "折叠" } else { "展开" },
@@ -42,6 +47,14 @@ impl UiState {
                     ),
                     Separator,
                     item("新建子键", A::NewKey, "", writable, false),
+                    item("复制子键", A::CopySubkey, "Ctrl+C", is_subkey, false),
+                    item(
+                        paste_label,
+                        A::PasteHere,
+                        "Ctrl+V",
+                        writable && self.internal_clipboard.is_some(),
+                        false,
+                    ),
                     item("重命名", A::Rename, "F2", writable && is_subkey, false),
                     item("删除键", A::Delete, "Del", writable && is_subkey, true),
                     Separator,
@@ -69,10 +82,52 @@ impl UiState {
             ContextMenuKind::ValueRow { index, .. } => {
                 let value = self.current_values.get(*index);
                 let can_rename = writable && value.is_some_and(|v| !v.value.name.is_empty());
-                vec![
+                let paste_label = match self.internal_clipboard {
+                    Some(ClipboardItemKind::Key) => "粘贴子键到此处",
+                    Some(ClipboardItemKind::Values(_)) => "粘贴值到此处",
+                    None => "粘贴到此处",
+                };
+                let has_file_jump = value.is_some_and(|v| {
+                    v.cards
+                        .iter()
+                        .any(|c| c.kind == SemanticKind::FilePath && c.jump.is_some())
+                });
+                let has_clsid_jump = value.is_some_and(|v| {
+                    v.cards
+                        .iter()
+                        .any(|c| c.kind == SemanticKind::Clsid && c.jump.is_some())
+                });
+                let has_reg_jump = value.is_some_and(|v| {
+                    v.cards
+                        .iter()
+                        .any(|c| c.kind == SemanticKind::RegistryPath && c.jump.is_some())
+                });
+                let mut entries = vec![
                     item("编辑值", A::EditValue, "Enter", writable, false),
+                    item("复制值", A::CopyValueItem, "Ctrl+C", value.is_some(), false),
+                    item(
+                        paste_label,
+                        A::PasteHere,
+                        "Ctrl+V",
+                        writable && self.internal_clipboard.is_some(),
+                        false,
+                    ),
                     item("重命名值", A::RenameValue, "F2", can_rename, false),
                     item("删除值", A::Delete, "Del", writable, true),
+                ];
+                if has_file_jump || has_clsid_jump || has_reg_jump {
+                    entries.push(Separator);
+                    if has_file_jump {
+                        entries.push(item("在资源管理器中定位文件", A::LocateFile, "", true, false));
+                    }
+                    if has_clsid_jump {
+                        entries.push(item("跳转到 CLSID 键", A::JumpClsid, "", true, false));
+                    }
+                    if has_reg_jump {
+                        entries.push(item("跳转到注册表键", A::JumpRegistryPath, "", true, false));
+                    }
+                }
+                entries.extend([
                     Separator,
                     item("复制值名称", A::CopyName, "", value.is_some(), false),
                     item("复制值数据", A::CopyData, "", value.is_some(), false),
@@ -121,57 +176,72 @@ impl UiState {
                         writable,
                         false,
                     ),
+                ]);
+                entries
+            }
+            ContextMenuKind::ValueBlank { .. } => {
+                let paste_label = match self.internal_clipboard {
+                    Some(ClipboardItemKind::Key) => "粘贴子键到此处",
+                    Some(ClipboardItemKind::Values(_)) => "粘贴值到此处",
+                    None => "粘贴到此处",
+                };
+                vec![
+                    item("新建子键", A::NewKey, "", writable, false),
+                    item(
+                        paste_label,
+                        A::PasteHere,
+                        "Ctrl+V",
+                        writable && self.internal_clipboard.is_some(),
+                        false,
+                    ),
+                    Separator,
+                    item(
+                        "新建字符串值 (REG_SZ)",
+                        A::NewTypedValue(RegType::Sz),
+                        "",
+                        writable,
+                        false,
+                    ),
+                    item(
+                        "新建 DWORD (32 位)",
+                        A::NewTypedValue(RegType::Dword),
+                        "",
+                        writable,
+                        false,
+                    ),
+                    item(
+                        "新建 QWORD (64 位)",
+                        A::NewTypedValue(RegType::Qword),
+                        "",
+                        writable,
+                        false,
+                    ),
+                    item(
+                        "新建多字符串 (REG_MULTI_SZ)",
+                        A::NewTypedValue(RegType::MultiSz),
+                        "",
+                        writable,
+                        false,
+                    ),
+                    item(
+                        "新建可扩展字符串 (REG_EXPAND_SZ)",
+                        A::NewTypedValue(RegType::ExpandSz),
+                        "",
+                        writable,
+                        false,
+                    ),
+                    item(
+                        "新建二进制值 (REG_BINARY)",
+                        A::NewTypedValue(RegType::Binary),
+                        "",
+                        writable,
+                        false,
+                    ),
+                    Separator,
+                    item("刷新", A::Refresh, "F5", true, false),
+                    item("复制当前键路径", A::CopyPath, "", true, false),
                 ]
             }
-            ContextMenuKind::ValueBlank { .. } => vec![
-                item("新建子键", A::NewKey, "", writable, false),
-                Separator,
-                item(
-                    "新建字符串值 (REG_SZ)",
-                    A::NewTypedValue(RegType::Sz),
-                    "",
-                    writable,
-                    false,
-                ),
-                item(
-                    "新建 DWORD (32 位)",
-                    A::NewTypedValue(RegType::Dword),
-                    "",
-                    writable,
-                    false,
-                ),
-                item(
-                    "新建 QWORD (64 位)",
-                    A::NewTypedValue(RegType::Qword),
-                    "",
-                    writable,
-                    false,
-                ),
-                item(
-                    "新建多字符串 (REG_MULTI_SZ)",
-                    A::NewTypedValue(RegType::MultiSz),
-                    "",
-                    writable,
-                    false,
-                ),
-                item(
-                    "新建可扩展字符串 (REG_EXPAND_SZ)",
-                    A::NewTypedValue(RegType::ExpandSz),
-                    "",
-                    writable,
-                    false,
-                ),
-                item(
-                    "新建二进制值 (REG_BINARY)",
-                    A::NewTypedValue(RegType::Binary),
-                    "",
-                    writable,
-                    false,
-                ),
-                Separator,
-                item("刷新", A::Refresh, "F5", true, false),
-                item("复制当前键路径", A::CopyPath, "", true, false),
-            ],
             ContextMenuKind::Tab { index, .. } => {
                 let multi = self.tabs.len() > 1;
                 let has_right = *index + 1 < self.tabs.len();
@@ -1218,6 +1288,72 @@ impl UiState {
             | H::RecordingChangeRow(_)
             | H::InspectorHistoryRow(_)
             | H::DecodeCardRow(_) => {}
+            H::LocateFile(path) => out.push(C::LocateFile(path)),
+            H::JumpClsid(path) => out.push(C::JumpClsid(path)),
+            H::SearchCheck(i) => {
+                if i < self.search_results.len() {
+                    if !self.search_checked.remove(&i) {
+                        self.search_checked.insert(i);
+                    }
+                    self.search_anchor = Some(i);
+                }
+            }
+            H::SearchSelectAllToggle => {
+                let total = self.search_results.len();
+                if total > 0 {
+                    if self.search_checked.len() == total {
+                        self.search_checked.clear();
+                    } else {
+                        self.search_checked = (0..total).collect();
+                    }
+                }
+            }
+            H::SearchBatchDelete => {
+                if !self.read_only_lock {
+                    let items = self.search_selection_items();
+                    if !items.is_empty() {
+                        out.push(C::BatchDeleteSearchResults(items));
+                    }
+                }
+            }
+            H::SearchBatchExport => {
+                let items = self.search_selection_items();
+                if !items.is_empty() {
+                    out.push(C::BatchExportSearchResults(items));
+                }
+            }
+            H::OpenFindReplace => {
+                if self.find_replace.find.is_empty() && !self.search.query.is_empty() {
+                    self.find_replace.find = self.search.query.clone();
+                }
+                self.find_replace.case_sensitive = self.search_filters.case_sensitive;
+                self.find_replace.selected_only = !self.search_checked.is_empty();
+                self.find_replace.error = None;
+                self.open_modal(ActiveModal::FindReplace);
+                self.text_focus = Some(TextFocus::ReplaceFind);
+                self.keyboard_focus = Some(H::Focus(TextFocus::ReplaceFind));
+                out.push(self.preview_find_replace_command());
+            }
+            H::ReplaceCaseToggle => {
+                self.find_replace.case_sensitive = !self.find_replace.case_sensitive;
+                out.push(self.preview_find_replace_command());
+            }
+            H::ReplaceScopeToggle => {
+                self.find_replace.selected_only = !self.find_replace.selected_only;
+                out.push(self.preview_find_replace_command());
+            }
+            H::ApplyFindReplace => {
+                if !self.read_only_lock && !self.find_replace.preview.is_empty() {
+                    let targets = self.find_replace_targets();
+                    out.push(C::ApplyFindReplace {
+                        find: self.find_replace.find.clone(),
+                        replace: self.find_replace.replace.clone(),
+                        case_sensitive: self.find_replace.case_sensitive,
+                        targets,
+                    });
+                    self.close_overlays();
+                }
+            }
         }
         if matches!(self.active_modal, Some(ActiveModal::NewItem(_))) {
             match self.text_focus {
@@ -1239,6 +1375,8 @@ impl UiState {
     pub(crate) fn invalidate_search_results(&mut self) {
         self.search_results.clear();
         self.search_key_results.clear();
+        self.search_checked.clear();
+        self.search_anchor = None;
         self.search_state = LoadState::Idle;
         self.search_scanned = None;
         self.search_selected = None;
@@ -1723,6 +1861,68 @@ impl UiState {
                     && !self.read_only_lock
                 {
                     out.push(UiCommand::RollbackHistory(id));
+                }
+            }
+            ContextAction::LocateFile => {
+                if let ContextMenuKind::ValueRow { index, .. } = menu.kind
+                    && let Some(val) = self.current_values.get(index)
+                    && let Some(target) = val
+                        .cards
+                        .iter()
+                        .find(|c| c.kind == SemanticKind::FilePath)
+                        .and_then(|c| c.jump.clone())
+                {
+                    out.push(UiCommand::LocateFile(target));
+                }
+            }
+            ContextAction::JumpClsid => {
+                if let ContextMenuKind::ValueRow { index, .. } = menu.kind
+                    && let Some(val) = self.current_values.get(index)
+                    && let Some(target) = val
+                        .cards
+                        .iter()
+                        .find(|c| c.kind == SemanticKind::Clsid)
+                        .and_then(|c| c.jump.clone())
+                {
+                    out.push(UiCommand::JumpClsid(target));
+                }
+            }
+            ContextAction::JumpRegistryPath => {
+                if let ContextMenuKind::ValueRow { index, .. } = menu.kind
+                    && let Some(val) = self.current_values.get(index)
+                    && let Some(target) = val
+                        .cards
+                        .iter()
+                        .find(|c| c.kind == SemanticKind::RegistryPath)
+                        .and_then(|c| c.jump.clone())
+                {
+                    out.push(UiCommand::Navigate(target));
+                }
+            }
+            ContextAction::CopySubkey => {
+                if let ContextMenuKind::TreeNode { path, .. } = menu.kind
+                    && path.contains('\\')
+                {
+                    out.push(UiCommand::CopySubkey(path));
+                }
+            }
+            ContextAction::CopyValueItem => {
+                if let ContextMenuKind::ValueRow { path, index, .. } = menu.kind {
+                    let names = if self.checked_values.contains(&index) {
+                        self.selected_copy_value_names()
+                    } else if let Some(val) = self.current_values.get(index) {
+                        vec![val.value.name.clone()]
+                    } else {
+                        Vec::new()
+                    };
+                    if !names.is_empty() {
+                        out.push(UiCommand::CopyValues { path, names });
+                    }
+                }
+            }
+            ContextAction::PasteHere => {
+                if !self.read_only_lock && self.internal_clipboard.is_some() {
+                    out.push(UiCommand::PasteToKey(path));
                 }
             }
             ContextAction::TextUndo

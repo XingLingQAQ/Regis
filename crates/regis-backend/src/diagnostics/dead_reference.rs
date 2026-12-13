@@ -611,6 +611,90 @@ pub fn command_line_args(command: &str) -> RegResult<Vec<String>> {
     Ok(args)
 }
 
+/// Resolved filesystem path extracted from a registry value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedFileTarget {
+    pub path: String,
+    pub status: TargetStatus,
+}
+
+/// Resolve a filesystem target from a registry value under a local key.
+/// Remote and offline hive paths never probe the host filesystem.
+pub fn resolve_local_value_file_target(
+    path: &CanonicalPath,
+    data: &RegValueData,
+) -> RegResult<Option<ResolvedFileTarget>> {
+    if matches!(
+        path.root,
+        CanonicalRoot::Remote { .. } | CanonicalRoot::OfflineHive(_)
+    ) {
+        return Ok(None);
+    }
+    resolve_value_file_target(data, path.view, &HostEnvironment)
+}
+
+/// Resolve a filesystem path from a single registry value (`REG_SZ` / `REG_EXPAND_SZ`).
+pub fn resolve_value_file_target(
+    data: &RegValueData,
+    view: RegView,
+    env: &dyn ReferenceEnvironment,
+) -> RegResult<Option<ResolvedFileTarget>> {
+    let units = match data {
+        RegValueData::Sz(u) | RegValueData::ExpandSz(u) => u,
+        _ => return Ok(None),
+    };
+    let text = match String::from_utf16(units.strip_suffix(&[0]).unwrap_or(units)) {
+        Ok(s) if !s.contains('\0') => s,
+        _ => return Ok(None),
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let Some(expanded) = expand(trimmed, env)? else {
+        return Ok(None);
+    };
+    let expanded = expanded.trim();
+    if expanded.is_empty() {
+        return Ok(None);
+    }
+
+    if expanded.starts_with('"') {
+        let args = command_line_args(expanded)?;
+        let Some(first) = args.first() else {
+            return Ok(None);
+        };
+        let candidate = strip_icon_index(first);
+        return resolve_local_candidate(candidate, view, env);
+    }
+
+    let direct = strip_icon_index(expanded);
+    let direct_resolved = resolve_local_candidate(direct, view, env)?;
+    if direct_resolved
+        .as_ref()
+        .is_some_and(|t| t.status == TargetStatus::Exists)
+    {
+        return Ok(direct_resolved);
+    }
+
+    if expanded.chars().any(char::is_whitespace) {
+        let mut fallback = direct_resolved;
+        for candidate in executable_candidates(expanded) {
+            if let Some(resolved) = resolve_local_candidate(&candidate, view, env)? {
+                if resolved.status == TargetStatus::Exists {
+                    return Ok(Some(resolved));
+                }
+                if fallback.is_none() || resolved.status == TargetStatus::Missing {
+                    fallback = Some(resolved);
+                }
+            }
+        }
+        return Ok(fallback);
+    }
+
+    Ok(direct_resolved)
+}
+
 /// Classify whether a registry value under a local key points to an existing,
 /// missing, or indeterminate filesystem target (file or directory).
 /// Remote and offline hive paths never probe the host filesystem.
@@ -618,13 +702,8 @@ pub fn classify_local_value_target(
     path: &CanonicalPath,
     data: &RegValueData,
 ) -> RegResult<TargetStatus> {
-    if matches!(
-        path.root,
-        CanonicalRoot::Remote { .. } | CanonicalRoot::OfflineHive(_)
-    ) {
-        return Ok(TargetStatus::Unknown);
-    }
-    classify_value_target(data, path.view, &HostEnvironment)
+    Ok(resolve_local_value_file_target(path, data)?
+        .map_or(TargetStatus::Unknown, |target| target.status))
 }
 
 /// Classify whether a single registry value (`REG_SZ` / `REG_EXPAND_SZ`) points
@@ -634,58 +713,8 @@ pub fn classify_value_target(
     view: RegView,
     env: &dyn ReferenceEnvironment,
 ) -> RegResult<TargetStatus> {
-    let units = match data {
-        RegValueData::Sz(u) | RegValueData::ExpandSz(u) => u,
-        _ => return Ok(TargetStatus::Unknown),
-    };
-    let text = match String::from_utf16(units.strip_suffix(&[0]).unwrap_or(units)) {
-        Ok(s) if !s.contains('\0') => s,
-        _ => return Ok(TargetStatus::Unknown),
-    };
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return Ok(TargetStatus::Unknown);
-    }
-    let Some(expanded) = expand(trimmed, env)? else {
-        return Ok(TargetStatus::Unknown);
-    };
-    let expanded = expanded.trim();
-    if expanded.is_empty() {
-        return Ok(TargetStatus::Unknown);
-    }
-
-    if expanded.starts_with('"') {
-        let args = command_line_args(expanded)?;
-        let Some(first) = args.first() else {
-            return Ok(TargetStatus::Unknown);
-        };
-        let candidate = strip_icon_index(first);
-        return probe_local_candidate(candidate, view, env);
-    }
-
-    let direct = strip_icon_index(expanded);
-    let direct_status = probe_local_candidate(direct, view, env)?;
-    if direct_status == TargetStatus::Exists {
-        return Ok(TargetStatus::Exists);
-    }
-
-    if expanded.chars().any(char::is_whitespace) {
-        let mut saw_missing = direct_status == TargetStatus::Missing;
-        for candidate in executable_candidates(expanded) {
-            match probe_local_candidate(&candidate, view, env)? {
-                TargetStatus::Exists => return Ok(TargetStatus::Exists),
-                TargetStatus::Missing => saw_missing = true,
-                TargetStatus::Unknown => {}
-            }
-        }
-        return Ok(if saw_missing {
-            TargetStatus::Missing
-        } else {
-            TargetStatus::Unknown
-        });
-    }
-
-    Ok(direct_status)
+    Ok(resolve_value_file_target(data, view, env)?
+        .map_or(TargetStatus::Unknown, |target| target.status))
 }
 
 fn strip_icon_index(input: &str) -> &str {
@@ -695,11 +724,11 @@ fn strip_icon_index(input: &str) -> &str {
     }
 }
 
-fn probe_local_candidate(
+fn resolve_local_candidate(
     input: &str,
     view: RegView,
     env: &dyn ReferenceEnvironment,
-) -> RegResult<TargetStatus> {
+) -> RegResult<Option<ResolvedFileTarget>> {
     let mut path = input
         .strip_prefix(r"\??\")
         .or_else(|| input.strip_prefix(r"\\?\"))
@@ -713,29 +742,30 @@ fn probe_local_candidate(
         .is_some_and(|p| p.eq_ignore_ascii_case(r"\SystemRoot\"))
     {
         let Some(root) = env.variable("SystemRoot")? else {
-            return Ok(TargetStatus::Unknown);
+            return Ok(None);
         };
         path = format!(r"{}\{}", root.trim_end_matches('\\'), &path[12..]);
     }
     if path.to_ascii_lowercase().contains(r"\windowsapps\") {
-        return Ok(TargetStatus::Unknown);
+        return Ok(None);
     }
     let is_drive_abs = path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
         && path.as_bytes().get(1) == Some(&b':')
         && matches!(path.as_bytes().get(2), Some(b'\\' | b'/'));
     let is_unc = path.starts_with(r"\\");
     if !(is_drive_abs || is_unc) {
-        return Ok(TargetStatus::Unknown);
+        return Ok(None);
     }
-    match probe_for_view(&path, view, false, env) {
-        Ok(FileStatus::Exists) => Ok(TargetStatus::Exists),
-        Ok(FileStatus::Missing) => Ok(TargetStatus::Missing),
+    let status = match probe_for_view(&path, view, false, env) {
+        Ok(FileStatus::Exists) => TargetStatus::Exists,
+        Ok(FileStatus::Missing) => TargetStatus::Missing,
         Ok(FileStatus::Offline | FileStatus::Inaccessible) | Err(RegError::InvalidPath(_)) => {
-            Ok(TargetStatus::Unknown)
+            TargetStatus::Unknown
         }
         Err(RegError::Io(io_err)) if traversal::is_invalid_path_io_error(&io_err) => {
-            Ok(TargetStatus::Unknown)
+            TargetStatus::Unknown
         }
-        Err(err) => Err(err),
-    }
+        Err(err) => return Err(err),
+    };
+    Ok(Some(ResolvedFileTarget { path, status }))
 }

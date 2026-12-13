@@ -105,6 +105,7 @@ fn modal_size(modal: ActiveModal, state: &UiState) -> (f32, f32) {
     match modal {
         ActiveModal::Recordings => (720.0, recording_modal_height(state)),
         ActiveModal::Search => (720.0, 520.0),
+        ActiveModal::FindReplace => (660.0, 520.0),
         ActiveModal::Commands => (600.0, super::command_palette::modal_height(state)),
         ActiveModal::Export | ActiveModal::Import => (660.0, 470.0),
         ActiveModal::DangerGuard => (620.0, 584.0),
@@ -138,7 +139,7 @@ fn recording_modal_height(state: &UiState) -> f32 {
 fn modal_icon(modal: ActiveModal) -> IconKind {
     match modal {
         ActiveModal::Recordings => IconKind::Record,
-        ActiveModal::Search | ActiveModal::Commands => IconKind::Search,
+        ActiveModal::Search | ActiveModal::FindReplace | ActiveModal::Commands => IconKind::Search,
         ActiveModal::Export => IconKind::Export,
         ActiveModal::Import => IconKind::Import,
         ActiveModal::SnapshotDiff => IconKind::History,
@@ -153,6 +154,7 @@ fn modal_title(modal: ActiveModal) -> &'static str {
     match modal {
         ActiveModal::Recordings => "录制历史与变更",
         ActiveModal::Search => "搜索注册表",
+        ActiveModal::FindReplace => "查找并替换 · 预览变更",
         ActiveModal::Commands => "命令面板",
         ActiveModal::Export => "导出当前注册表键",
         ActiveModal::Import => "导入预演 · 写入前核对差异",

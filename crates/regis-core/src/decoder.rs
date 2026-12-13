@@ -3,11 +3,18 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::{Hive, RegError, RegPath, RegResult};
+use crate::{Hive, RegError, RegPath, RegResult, RegValueData};
 
 static GUID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}")
         .expect("constant GUID regex")
+});
+
+static REG_PATH_PREFIX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:^|[\s\x22'(\[])(?:(?:Computer|计算机)\\)?((?:HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER|HKEY_CLASSES_ROOT|HKEY_USERS|HKEY_CURRENT_CONFIG|HKLM|HKCU|HKCR|HKU|HKCC)\\[^\r\n\x22'\]]+)",
+    )
+    .expect("constant registry path regex")
 });
 
 pub fn extract_guids(text: &str) -> Vec<String> {
@@ -22,6 +29,111 @@ pub fn parse_clsid_jump(text: &str) -> Option<RegPath> {
             .join(&format!(r"CLSID\{}", m.as_str().to_ascii_uppercase()))
             .expect("GUID contains no path separators")
     })
+}
+
+pub fn parse_registry_path_jump(text: &str) -> Option<RegPath> {
+    let trimmed = text.trim().trim_matches('"').trim_matches('\'');
+    if let Ok(path) = RegPath::parse(trimmed)
+        && !path.subkey().is_empty()
+    {
+        return Some(path);
+    }
+    let captures = REG_PATH_PREFIX.captures(text)?;
+    let raw = captures.get(1)?.as_str().trim_end_matches(['\\', ';', ',', '.', ')']);
+    let path = RegPath::parse(raw).ok()?;
+    (!path.subkey().is_empty()).then_some(path)
+}
+
+/// Replace all literal occurrences of `find` with `replace` in string-typed
+/// registry values (`REG_SZ`, `REG_EXPAND_SZ`, `REG_MULTI_SZ`). Returns `None`
+/// for non-string types, empty `find`, or when nothing changed.
+pub fn replace_string_value_data(
+    data: &RegValueData,
+    find: &str,
+    replace: &str,
+    case_sensitive: bool,
+) -> Option<RegValueData> {
+    if find.is_empty() {
+        return None;
+    }
+    let pattern = if case_sensitive {
+        None
+    } else {
+        Some(
+            regex::RegexBuilder::new(&regex::escape(find))
+                .case_insensitive(true)
+                .build()
+                .ok()?,
+        )
+    };
+    let replace_str = |input: &str| -> Option<String> {
+        if let Some(re) = &pattern {
+            if !re.is_match(input) {
+                return None;
+            }
+            Some(re.replace_all(input, regex::NoExpand(replace)).into_owned())
+        } else if input.contains(find) {
+            Some(input.replace(find, replace))
+        } else {
+            None
+        }
+    };
+    match data {
+        RegValueData::Sz(units) | RegValueData::ExpandSz(units) => {
+            let has_nul = units.last() == Some(&0);
+            let body = if has_nul {
+                &units[..units.len() - 1]
+            } else {
+                units.as_slice()
+            };
+            let text = String::from_utf16(body).ok()?;
+            let updated = replace_str(&text)?;
+            let mut out: Vec<u16> = updated.encode_utf16().collect();
+            if has_nul {
+                out.push(0);
+            }
+            Some(if matches!(data, RegValueData::Sz(_)) {
+                RegValueData::Sz(out)
+            } else {
+                RegValueData::ExpandSz(out)
+            })
+        }
+        RegValueData::MultiSz(lines) => {
+            let mut changed = false;
+            let mut updated_lines = Vec::with_capacity(lines.len());
+            for line in lines {
+                let text = String::from_utf16(line).ok()?;
+                if let Some(next) = replace_str(&text) {
+                    changed = true;
+                    updated_lines.push(next.encode_utf16().collect());
+                } else {
+                    updated_lines.push(line.clone());
+                }
+            }
+            changed.then_some(RegValueData::MultiSz(updated_lines))
+        }
+        _ => None,
+    }
+}
+
+/// Generate a conflict-free name for copy/paste in the same registry key:
+/// `base`, `base - 副本`, `base - 副本 (2)`, ...
+pub fn unique_copy_name(base: &str, exists: impl Fn(&str) -> bool) -> String {
+    if !exists(base) {
+        return base.to_owned();
+    }
+    let stem = if base.is_empty() { "默认" } else { base };
+    let first = format!("{stem} - 副本");
+    if !exists(&first) {
+        return first;
+    }
+    for n in 2_usize.. {
+        let candidate = format!("{stem} - 副本 ({n})");
+        if !exists(&candidate) {
+            return candidate;
+        }
+    }
+    unreachable!()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -659,5 +771,73 @@ mod tests {
         assert!(summarize_sddl("D:(A;;KA;;;SY").is_err());
         assert!(summarize_sddl("D:").unwrap()[0].contains("no access granted"));
         assert!(summarize_sddl("D:NO_ACCESS_CONTROL").unwrap()[0].contains("unrestricted"));
+    }
+
+    #[test]
+    fn registry_path_jump_recognizes_hives_and_ignores_file_paths() {
+        assert_eq!(
+            parse_registry_path_jump(r"HKLM\SOFTWARE\Microsoft\Windows")
+                .unwrap()
+                .to_string(),
+            r"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows"
+        );
+        assert_eq!(
+            parse_registry_path_jump(r#""HKEY_CURRENT_USER\Software\Regis""#)
+                .unwrap()
+                .to_string(),
+            r"HKEY_CURRENT_USER\Software\Regis"
+        );
+        assert_eq!(
+            parse_registry_path_jump(r"see HKCR\CLSID\{12345678-1234-1234-1234-1234567890AB};")
+                .unwrap()
+                .to_string(),
+            r"HKEY_CLASSES_ROOT\CLSID\{12345678-1234-1234-1234-1234567890AB}"
+        );
+        assert!(parse_registry_path_jump(r"C:\Windows\System32\notepad.exe").is_none());
+        assert!(parse_registry_path_jump("HKCU").is_none());
+    }
+
+    #[test]
+    fn replace_string_value_data_supports_sz_expand_and_multisz() {
+        let sz = RegValueData::string(r"C:\OldDir\app.exe");
+        let replaced = replace_string_value_data(&sz, "olddir", "NewDir", false).unwrap();
+        assert_eq!(replaced, RegValueData::string(r"C:\NewDir\app.exe"));
+        assert!(replace_string_value_data(&sz, "olddir", "NewDir", true).is_none());
+
+        let expand = RegValueData::ExpandSz("%OLD%\\bin\0".encode_utf16().collect());
+        let replaced = replace_string_value_data(&expand, "%OLD%", "$1\\New", true).unwrap();
+        assert_eq!(
+            replaced,
+            RegValueData::ExpandSz("$1\\New\\bin\0".encode_utf16().collect())
+        );
+
+        let multi = RegValueData::MultiSz(vec![
+            "alpha".encode_utf16().collect(),
+            "beta_alpha".encode_utf16().collect(),
+        ]);
+        let replaced = replace_string_value_data(&multi, "ALPHA", "gamma", false).unwrap();
+        assert_eq!(
+            replaced,
+            RegValueData::MultiSz(vec![
+                "gamma".encode_utf16().collect(),
+                "beta_gamma".encode_utf16().collect(),
+            ])
+        );
+        assert!(replace_string_value_data(&RegValueData::Dword(42), "42", "99", false).is_none());
+    }
+
+    #[test]
+    fn unique_copy_name_appends_chinese_copy_suffixes() {
+        let mut taken = vec!["Alpha".to_owned(), "Alpha - 副本".to_owned()];
+        let next = unique_copy_name("Alpha", |c| {
+            taken.iter().any(|t| t.eq_ignore_ascii_case(c))
+        });
+        assert_eq!(next, "Alpha - 副本 (2)");
+        taken.push(next);
+        assert_eq!(
+            unique_copy_name("Beta", |c| taken.iter().any(|t| t.eq_ignore_ascii_case(c))),
+            "Beta"
+        );
+        assert_eq!(unique_copy_name("", |c| c.is_empty()), "默认 - 副本");
     }
 }

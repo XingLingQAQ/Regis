@@ -76,6 +76,12 @@ const COMMANDS: &[PaletteCommand] = &[
         target: |_| HitTarget::Search,
     },
     PaletteCommand {
+        group: CommandGroup::Edit,
+        label: "查找并替换",
+        shortcut: "Ctrl+H",
+        target: |_| HitTarget::OpenFindReplace,
+    },
+    PaletteCommand {
         group: CommandGroup::Navigate,
         label: "编辑地址栏",
         shortcut: "Ctrl+L",

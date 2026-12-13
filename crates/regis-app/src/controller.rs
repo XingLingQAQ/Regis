@@ -7,6 +7,7 @@ mod mcp;
 mod modes;
 mod navigation;
 mod persistence;
+mod power_features;
 mod recordings;
 mod result_navigation;
 mod submission;
@@ -106,6 +107,10 @@ pub enum HostAction {
         detail: String,
     },
     Elevate,
+    RevealInExplorer {
+        path: String,
+        select: bool,
+    },
     Close,
     Minimize,
     Maximize,
@@ -196,6 +201,7 @@ pub struct AppController<'a> {
     base: Option<Arc<dyn crate::backend::AppBackend>>,
     overlay: Option<Arc<regis_backend::OverlayBackend>>,
     base_writes: Option<WriteSession<'a>>,
+    internal_clipboard: Option<power_features::InternalClipboard>,
     #[cfg(windows)]
     remote: Option<Arc<regis_backend::RemoteBackend>>,
     #[cfg(windows)]
@@ -257,11 +263,17 @@ impl<'a> AppController<'a> {
             options.mcp.runtime.remote_registry = true;
         }
         let backend = Arc::new(reader);
-        let writes = WriteSession::from_journal(
+        let mut writes = WriteSession::from_journal(
             router.live().as_ref(),
             effective_sid.clone(),
             startup.journal,
         );
+        if !journal_unavailable
+            && let Ok(batches) = persistence::load_undo_batches(&options.directory)
+        {
+            writes.undo_batches = batches;
+            writes.prune_undo_batches();
+        }
         options.mcp.runtime.privilege = options.privilege;
         options.mcp.read_only = true;
         let audit = Arc::new(AuditLog::deferred(
@@ -371,6 +383,7 @@ impl<'a> AppController<'a> {
             base: None,
             overlay: None,
             base_writes: None,
+            internal_clipboard: None,
             #[cfg(windows)]
             remote: options.remote,
             #[cfg(windows)]
@@ -813,15 +826,8 @@ impl<'a> AppController<'a> {
                 )?;
             }
             UiCommand::Undo => {
-                let id = self
-                    .writes
-                    .pipeline
-                    .history()
-                    .records()
-                    .next_back()
-                    .ok_or(RegError::EmptyHistory("undo"))?
-                    .id;
-                self.request_undo(state, vec![id])?;
+                let ids = self.writes.next_undo_ids()?;
+                self.request_undo(state, ids)?;
             }
             UiCommand::RollbackHistory(id) => self.request_undo(state, vec![id])?,
             UiCommand::RollbackAll => self.request_undo(
@@ -966,6 +972,33 @@ impl<'a> AppController<'a> {
             UiCommand::ScanPortableApp(keyword) => self.scan_portable_app(state, &keyword)?,
             UiCommand::RefreshAppFilter => self.refresh_app_filter(state)?,
             UiCommand::ExportAppReg(app_id) => self.export_app_reg(state, &app_id)?,
+            UiCommand::LocateFile(path) => self.locate_file(state, &path)?,
+            UiCommand::JumpClsid(input) => self.jump_clsid(state, &input)?,
+            UiCommand::BatchDeleteSearchResults(items) => {
+                self.batch_delete_search_results(state, &items)?;
+            }
+            UiCommand::BatchExportSearchResults(items) => {
+                self.batch_export_search_results(state, &items)?;
+            }
+            UiCommand::PreviewFindReplace {
+                find,
+                replace,
+                case_sensitive,
+                targets,
+            } => {
+                self.preview_find_replace(state, &find, &replace, case_sensitive, &targets)?;
+            }
+            UiCommand::ApplyFindReplace {
+                find,
+                replace,
+                case_sensitive,
+                targets,
+            } => {
+                self.apply_find_replace(state, &find, &replace, case_sensitive, &targets)?;
+            }
+            UiCommand::CopySubkey(path) => self.copy_subkey(state, &path)?,
+            UiCommand::CopyValues { path, names } => self.copy_values(state, &path, &names)?,
+            UiCommand::PasteToKey(path) => self.paste_to_key(state, &path)?,
         }
         Ok(())
     }
@@ -1063,14 +1096,18 @@ impl<'a> AppController<'a> {
                     .collect::<regis_core::RegResult<Vec<_>>>()?;
                 &derived
             }
-            PendingWrite::Redo => std::slice::from_ref(
-                &self
-                    .writes
-                    .redo
-                    .last()
-                    .ok_or(RegError::EmptyHistory("redo"))?
-                    .operation,
-            ),
+            PendingWrite::Redo => {
+                let count = self.writes.next_redo_count();
+                if count == 0 {
+                    return Err(RegError::EmptyHistory("redo").into());
+                }
+                derived = self.writes.redo[self.writes.redo.len() - count..]
+                    .iter()
+                    .rev()
+                    .map(|r| r.operation.clone())
+                    .collect();
+                &derived
+            }
             PendingWrite::OverlayCommit => {
                 derived = self.rehearsal_diff()?.operations;
                 &derived
@@ -1397,19 +1434,32 @@ impl<'a> AppController<'a> {
             }
             PendingWrite::Operations(operations, caller) => {
                 let mut baseline = confirmation.before;
+                let mut committed_ids = Vec::with_capacity(operations.len());
                 for operation in operations {
                     let expected = crate::import::scope(&baseline, &operation)?;
                     let id = self.apply_confirmed_operation(state, operation.clone(), caller, allow_loss, &expected)?;
+                    committed_ids.push(id);
                     crate::import::advance(&mut baseline, &self.writes.pipeline.history().get(id)?.after)?;
                     crate::import::refresh_parent_times(&mut baseline, self.router.as_ref(), &operation)?;
                 }
+                self.writes.record_undo_batch(committed_ids);
+                self.persist_undo_batches();
             }
             PendingWrite::Undo(ids) => {
+                let count = ids.len();
                 for id in ids {
                     self.writes.undo(id, allow_loss)?;
                 }
+                if count > 1 {
+                    self.writes.redo_batches.push(count);
+                }
+                self.writes.prune_undo_batches();
+                self.persist_undo_batches();
             }
-            PendingWrite::Redo => self.writes.redo(allow_loss)?,
+            PendingWrite::Redo => {
+                self.writes.redo_batch(allow_loss)?;
+                self.persist_undo_batches();
+            }
             PendingWrite::OverlayCommit => {
                 self.commit_rehearsal_with_loss(state, true, allow_loss)?
             }
@@ -1421,6 +1471,7 @@ impl<'a> AppController<'a> {
         let changed = committed.symmetric_difference(&prior).copied().collect::<Vec<_>>();
         let recorded = self.observe_recording();
         self.sync_history(state);
+        self.sync_search_results_after_write(state);
         self.refresh_after_write(state);
         if let Err(error) = result {
             let error = match recorded {

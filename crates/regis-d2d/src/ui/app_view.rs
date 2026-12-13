@@ -643,6 +643,12 @@ impl RegisView {
     }
     fn edit_text(&mut self, edit: impl FnOnce(&mut text_input::TextSelection, &mut String)) {
         self.text_history.edit(&mut self.state, edit);
+        if matches!(
+            self.state.text_focus,
+            Some(TextFocus::ReplaceFind | TextFocus::ReplaceWith)
+        ) {
+            self.commands.push(self.state.preview_find_replace_command());
+        }
     }
     fn target_at(&self, position: Point) -> Option<HitTarget> {
         use crate::chrome::CaptionButton;
@@ -1080,7 +1086,17 @@ impl RegisView {
         }
     }
 
+    #[cfg(test)]
     fn mouse_up(&mut self, position: Point, button: MouseButton) {
+        self.mouse_up_with_modifiers(position, button, Modifiers::default());
+    }
+
+    fn mouse_up_with_modifiers(
+        &mut self,
+        position: Point,
+        button: MouseButton,
+        modifiers: Modifiers,
+    ) {
         if button != MouseButton::Left {
             return;
         }
@@ -1094,6 +1110,55 @@ impl RegisView {
             && let Some(target) = self.pressed.take()
         {
             self.state.suppress_focus_ring = true;
+            if let HitTarget::DockResult(i) = &target
+                && self.state.dock_tab == DockTab::Search
+                && *i < self.state.search_results.len()
+            {
+                if modifiers.control {
+                    if !self.state.search_checked.remove(i) {
+                        self.state.search_checked.insert(*i);
+                    }
+                    self.state.search_anchor = Some(*i);
+                    self.pressed = None;
+                    return;
+                }
+                if modifiers.shift {
+                    let anchor = self.state.search_anchor.unwrap_or(*i);
+                    let (lo, hi) = if anchor <= *i { (anchor, *i) } else { (*i, anchor) };
+                    for idx in lo..=hi {
+                        if idx < self.state.search_results.len() {
+                            self.state.search_checked.insert(idx);
+                        }
+                    }
+                    self.pressed = None;
+                    return;
+                }
+            }
+            if let HitTarget::Value(i) = &target
+                && *i < self.state.current_values.len()
+            {
+                if modifiers.control {
+                    if !self.state.checked_values.remove(i) {
+                        self.state.checked_values.insert(*i);
+                    }
+                    self.state.selected_value = Some(*i);
+                    self.pressed = None;
+                    return;
+                }
+                if modifiers.shift {
+                    let anchor = self.state.selected_value.unwrap_or(*i);
+                    let (lo, hi) = if anchor <= *i { (anchor, *i) } else { (*i, anchor) };
+                    for idx in lo..=hi {
+                        if idx < self.state.current_values.len() {
+                            self.state.checked_values.insert(idx);
+                        }
+                    }
+                    self.state.selected_value = Some(*i);
+                    self.pressed = None;
+                    return;
+                }
+                self.state.checked_values.clear();
+            }
             self.activate(target);
         }
         self.pressed = None;
@@ -1327,6 +1392,11 @@ impl RegisView {
                 match key {
                     0x4C => Some(HitTarget::Focus(TextFocus::Address)),
                     0x46 | 0x45 => Some(HitTarget::Search),
+                    0x48 if self.state.text_focus.is_none()
+                        || self.state.text_focus == Some(TextFocus::Search) =>
+                    {
+                        Some(HitTarget::OpenFindReplace)
+                    }
                     0x54 => Some(HitTarget::NewTab),
                     0x57 => Some(HitTarget::CloseTab(self.state.active().id)),
                     9 => {
@@ -1340,17 +1410,49 @@ impl RegisView {
                     0x5A if self.state.text_focus.is_none() => Some(HitTarget::Undo),
                     0x59 if self.state.text_focus.is_none() => Some(HitTarget::Redo),
                     0x43 if self.state.text_focus.is_none() => {
-                        let text = match self.state.keyboard_focus {
-                            Some(HitTarget::Tree(i)) if registry_visible => {
+                        match self.state.keyboard_focus {
+                            Some(HitTarget::Tree(i) | HitTarget::ExpandTree(i))
+                                if registry_visible =>
+                            {
+                                let Some(node) = self.state.tree_nodes.get(i) else { return };
+                                if node.path.contains('\\') {
+                                    self.commands.push(UiCommand::CopySubkey(node.path.clone()));
+                                } else {
+                                    self.commands.push(UiCommand::CopyText(node.path.clone()));
+                                }
+                            }
+                            _ if registry_visible => {
+                                let names = self.state.selected_copy_value_names();
+                                if !names.is_empty() {
+                                    self.commands.push(UiCommand::CopyValues {
+                                        path: self.state.path().to_owned(),
+                                        names,
+                                    });
+                                } else if self.state.path().contains('\\') {
+                                    self.commands
+                                        .push(UiCommand::CopySubkey(self.state.path().to_owned()));
+                                } else {
+                                    self.commands
+                                        .push(UiCommand::CopyText(self.state.path().to_owned()));
+                                }
+                            }
+                            _ => return,
+                        };
+                        return;
+                    }
+                    0x56 if self.state.text_focus.is_none()
+                        && registry_visible
+                        && !self.state.read_only_lock
+                        && self.state.internal_clipboard.is_some() =>
+                    {
+                        let target_path = match self.state.keyboard_focus {
+                            Some(HitTarget::Tree(i) | HitTarget::ExpandTree(i)) => {
                                 let Some(node) = self.state.tree_nodes.get(i) else { return };
                                 node.path.clone()
                             }
-                            _ if registry_visible => self.state.selected_value
-                                .and_then(|i| self.state.current_values.get(i))
-                                .map_or_else(|| self.state.path().to_owned(), ValueState::copy_data),
-                            _ => return,
+                            _ => self.state.path().to_owned(),
                         };
-                        self.commands.push(UiCommand::CopyText(text));
+                        self.commands.push(UiCommand::PasteToKey(target_path));
                         return;
                     }
                     _ => None,
@@ -1693,10 +1795,12 @@ impl WindowHandler for RegisView {
                 self.mouse_move(position);
             }
             InputEvent::MouseUp {
-                position, button, ..
+                position,
+                button,
+                modifiers,
             } => {
                 self.last_mouse_pos = Some(position);
-                self.mouse_up(position, button);
+                self.mouse_up_with_modifiers(position, button, modifiers);
             }
             InputEvent::DoubleClick {
                 position, button, ..

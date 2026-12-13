@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 pub use regis_core::commands::{
     ConfirmationChoice, ExportFormat, McpPolicy, ResultTarget, SearchFilters, SearchRange,
-    SearchRequest, SearchScope,
+    SearchRequest, SearchScope, SearchSelectionItem,
 };
 /// Preserve the desktop-facing API while keeping its wire types independent of D2D.
 pub type UiCommand = regis_core::commands::ApplicationCommand<DiagnosticKind, TextFocus>;
@@ -136,6 +136,8 @@ pub enum SemanticKind {
     Mui,
     Environment,
     Filetime,
+    FilePath,
+    RegistryPath,
 }
 impl SemanticKind {
     pub fn label(self) -> &'static str {
@@ -147,6 +149,8 @@ impl SemanticKind {
             Self::Mui => "MUI",
             Self::Environment => "Env",
             Self::Filetime => "FILETIME",
+            Self::FilePath => "文件",
+            Self::RegistryPath => "注册表",
         }
     }
 }
@@ -313,6 +317,7 @@ pub enum NewItemKind {
 pub enum ActiveModal {
     Recordings,
     Search,
+    FindReplace,
     Commands,
     Import,
     Export,
@@ -322,6 +327,31 @@ pub enum ActiveModal {
     NewItem(NewItemKind),
     Settings,
     Privilege,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardItemKind {
+    Key,
+    Values(usize),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReplacePreviewItem {
+    pub path: String,
+    pub value_name: String,
+    pub reg_type: RegType,
+    pub before: String,
+    pub after: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FindReplaceState {
+    pub find: String,
+    pub replace: String,
+    pub case_sensitive: bool,
+    pub selected_only: bool,
+    pub preview: Vec<ReplacePreviewItem>,
+    pub error: Option<String>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActiveDrawer {
@@ -774,6 +804,8 @@ pub enum TextFocus {
     ConfirmName,
     AppSearch,
     AppResultFilter,
+    ReplaceFind,
+    ReplaceWith,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Splitter {
@@ -845,6 +877,12 @@ pub enum ContextAction {
     CopyValueOrDecode,
     RollbackHistory,
     CloseInspector,
+    LocateFile,
+    JumpClsid,
+    JumpRegistryPath,
+    CopySubkey,
+    CopyValueItem,
+    PasteHere,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContextMenuEntry {
@@ -1129,6 +1167,16 @@ pub enum HitTarget {
     RecordingChangeRow(usize),
     InspectorHistoryRow(u64),
     DecodeCardRow(usize),
+    LocateFile(String),
+    JumpClsid(String),
+    SearchCheck(usize),
+    SearchSelectAllToggle,
+    SearchBatchDelete,
+    SearchBatchExport,
+    OpenFindReplace,
+    ReplaceCaseToggle,
+    ReplaceScopeToggle,
+    ApplyFindReplace,
 }
 
 #[derive(Clone, Debug)]
@@ -1172,7 +1220,11 @@ pub struct UiState {
     pub key_load_error: Option<KeyLoadError>,
     pub search_filters: SearchFilters,
     pub search_key_results: BTreeSet<usize>,
+    pub search_checked: BTreeSet<usize>,
+    pub search_anchor: Option<usize>,
     pub search_scanned: Option<u64>,
+    pub find_replace: FindReplaceState,
+    pub internal_clipboard: Option<ClipboardItemKind>,
     pub memory_bytes: Option<u64>,
     pub render_label: String,
     pub tabs: Vec<TabState>,
@@ -1366,7 +1418,11 @@ impl Default for UiState {
             key_load_error: None,
             search_filters: SearchFilters::default(),
             search_key_results: BTreeSet::new(),
+            search_checked: BTreeSet::new(),
+            search_anchor: None,
             search_scanned: None,
+            find_replace: FindReplaceState::default(),
+            internal_clipboard: None,
             memory_bytes: None,
             render_label: "尚未初始化".into(),
             tabs: vec![TabState::new(1, "HKEY_CURRENT_USER")],
@@ -1631,6 +1687,59 @@ impl UiState {
                 path: result.path.clone(),
                 name: result.name.clone(),
             }
+        }
+    }
+    pub fn search_selection_items(&self) -> Vec<SearchSelectionItem> {
+        self.search_checked
+            .iter()
+            .filter_map(|&i| {
+                let row = self.search_results.get(i)?;
+                let value_name = (!self.search_key_results.contains(&i)).then(|| row.name.clone());
+                Some(SearchSelectionItem {
+                    path: row.path.clone(),
+                    value_name,
+                })
+            })
+            .collect()
+    }
+    pub fn find_replace_targets(&self) -> Vec<SearchSelectionItem> {
+        let use_selected = self.find_replace.selected_only && !self.search_checked.is_empty();
+        (0..self.search_results.len())
+            .filter(|i| !self.search_key_results.contains(i))
+            .filter(|i| !use_selected || self.search_checked.contains(i))
+            .filter_map(|i| {
+                let row = self.search_results.get(i)?;
+                matches!(
+                    row.reg_type,
+                    RegType::Sz | RegType::ExpandSz | RegType::MultiSz
+                )
+                .then(|| SearchSelectionItem {
+                    path: row.path.clone(),
+                    value_name: Some(row.name.clone()),
+                })
+            })
+            .collect()
+    }
+    pub(crate) fn preview_find_replace_command(&self) -> UiCommand {
+        UiCommand::PreviewFindReplace {
+            find: self.find_replace.find.clone(),
+            replace: self.find_replace.replace.clone(),
+            case_sensitive: self.find_replace.case_sensitive,
+            targets: self.find_replace_targets(),
+        }
+    }
+    pub fn selected_copy_value_names(&self) -> Vec<String> {
+        if !self.checked_values.is_empty() {
+            self.checked_values
+                .iter()
+                .filter_map(|&i| self.current_values.get(i).map(|v| v.value.name.clone()))
+                .collect()
+        } else if let Some(i) = self.selected_value
+            && let Some(v) = self.current_values.get(i)
+        {
+            vec![v.value.name.clone()]
+        } else {
+            Vec::new()
         }
     }
     pub fn mirror_path(&self) -> Option<String> {

@@ -537,10 +537,16 @@ fn data(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         )?;
         y += 80.0;
         if let Some(path) = &card.jump {
+            let (label, target) = match card.kind {
+                SemanticKind::FilePath => ("在资源管理器中定位文件", HitTarget::LocateFile(path.clone())),
+                SemanticKind::Clsid => ("跳转到 CLSID 键", HitTarget::JumpClsid(path.clone())),
+                SemanticKind::RegistryPath => ("跳转到注册表键", HitTarget::DecodeJump(path.clone())),
+                _ => ("转到注册位置", HitTarget::DecodeJump(path.clone())),
+            };
             p.button(
                 Rect::new(r.x, y, r.width, 28.0),
-                "转到注册位置",
-                HitTarget::DecodeJump(path.clone()),
+                label,
+                target,
                 ButtonStyle::Ghost,
             )?;
             y += 36.0;

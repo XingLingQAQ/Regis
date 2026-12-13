@@ -21,6 +21,12 @@ impl ResultTarget {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchSelectionItem {
+    pub path: String,
+    pub value_name: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ApplicationCommand<Task, Focus> {
     SearchFiltered {
         request: SearchRequest,
@@ -142,6 +148,28 @@ pub enum ApplicationCommand<Task, Focus> {
     ScanPortableApp(String),
     RefreshAppFilter,
     ExportAppReg(String),
+    LocateFile(String),
+    JumpClsid(String),
+    BatchDeleteSearchResults(Vec<SearchSelectionItem>),
+    BatchExportSearchResults(Vec<SearchSelectionItem>),
+    PreviewFindReplace {
+        find: String,
+        replace: String,
+        case_sensitive: bool,
+        targets: Vec<SearchSelectionItem>,
+    },
+    ApplyFindReplace {
+        find: String,
+        replace: String,
+        case_sensitive: bool,
+        targets: Vec<SearchSelectionItem>,
+    },
+    CopySubkey(String),
+    CopyValues {
+        path: String,
+        names: Vec<String>,
+    },
+    PasteToKey(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

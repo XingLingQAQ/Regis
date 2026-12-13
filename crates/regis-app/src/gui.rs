@@ -260,6 +260,9 @@ impl<'a> RegisAppHost<'a> {
                 )?;
                 native::close_window()?;
             }
+            HostAction::RevealInExplorer { path, select } => {
+                native::reveal_in_explorer(&path, select)?;
+            }
             HostAction::Minimize => native::minimize_window(),
             HostAction::Maximize => native::maximize_window(),
             HostAction::Close => native::close_window()?,

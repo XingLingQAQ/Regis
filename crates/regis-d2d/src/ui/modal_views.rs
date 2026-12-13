@@ -10,6 +10,7 @@ enum Footer {
     Privilege,
     Import,
     Export,
+    FindReplace,
     NewItem(NewItemKind),
 }
 
@@ -23,6 +24,10 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect, modal: ActiveModal) -> Resu
             Footer::Done
         }
         ActiveModal::Search => return super::search_view::draw(p, r),
+        ActiveModal::FindReplace => {
+            find_replace(p, body)?;
+            Footer::FindReplace
+        }
         ActiveModal::DangerGuard => return super::confirmation_view::draw(p, r),
         ActiveModal::Commands => {
             p.clipped(body, |p| super::command_palette::draw(p, body))?;
@@ -115,6 +120,16 @@ fn draw_footer(p: &mut Painter<'_, '_>, foot: Rect, footer: Footer) -> Result<()
             if p.state.export_preview.is_empty() { ButtonStyle::Disabled } else { ButtonStyle::Primary },
             Some(("复制内容", HitTarget::ExportCopy)),
         ),
+        Footer::FindReplace => (
+            "应用替换",
+            HitTarget::ApplyFindReplace,
+            if p.state.read_only_lock || p.state.find_replace.preview.is_empty() {
+                ButtonStyle::Disabled
+            } else {
+                ButtonStyle::Primary
+            },
+            Some(("取消", HitTarget::CloseOverlay)),
+        ),
         Footer::NewItem(kind @ (NewItemKind::RenameKey | NewItemKind::RenameValue)) => (
             "保存重命名",
             HitTarget::SubmitNew,
@@ -183,6 +198,161 @@ fn draw_footer(p: &mut Painter<'_, '_>, foot: Rect, footer: Footer) -> Result<()
         )?;
     }
     Ok(())
+}
+
+fn find_replace(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
+    let fr = &p.state.find_replace;
+    let half_w = ((r.width - 12.0) * 0.5).max(120.0);
+    p.text(
+        "查找文本",
+        Rect::new(r.x, r.y, half_w, 18.0),
+        FontStyle::Sans(11.5),
+        p.palette.tx2,
+    )?;
+    p.text(
+        "替换为",
+        Rect::new(r.x + half_w + 12.0, r.y, half_w, 18.0),
+        FontStyle::Sans(11.5),
+        p.palette.tx2,
+    )?;
+    p.input(
+        Rect::new(r.x, r.y + 22.0, half_w, 32.0),
+        &fr.find,
+        "输入要查找的字符串",
+        TextFocus::ReplaceFind,
+    )?;
+    p.input(
+        Rect::new(r.x + half_w + 12.0, r.y + 22.0, half_w, 32.0),
+        &fr.replace,
+        "输入替换后的字符串（可留空）",
+        TextFocus::ReplaceWith,
+    )?;
+
+    let chip_y = r.y + 62.0;
+    let mut chip_x = r.x;
+    let case_label = "Aa 区分大小写";
+    let case_w = p.width(case_label, FontStyle::Sans(12.0))? + 18.0;
+    p.filter_chip(
+        Rect::new(chip_x, chip_y, case_w, 24.0),
+        case_label,
+        HitTarget::ReplaceCaseToggle,
+        fr.case_sensitive,
+    )?;
+    chip_x += case_w + 8.0;
+
+    if !p.state.search_checked.is_empty() {
+        let scope_label = format!("仅选中项 ({})", p.state.search_checked.len());
+        let scope_w = p.width(&scope_label, FontStyle::Sans(12.0))? + 18.0;
+        p.filter_chip(
+            Rect::new(chip_x, chip_y, scope_w, 24.0),
+            &scope_label,
+            HitTarget::ReplaceScopeToggle,
+            fr.selected_only,
+        )?;
+        chip_x += scope_w + 10.0;
+    }
+
+    let summary = if let Some(err) = &fr.error {
+        err.clone()
+    } else if fr.find.is_empty() {
+        "输入查找文本以实时预览差异".into()
+    } else if fr.preview.is_empty() {
+        "当前搜索命中中没有可替换的字符串值".into()
+    } else {
+        format!(
+            "将替换 {} 条字符串值{}",
+            fr.preview.len(),
+            if p.state.rehearsing {
+                "（演练模式：仅写入预览）"
+            } else {
+                "（单事务提交，支持 Ctrl+Z 撤销）"
+            }
+        )
+    };
+    p.text(
+        &summary,
+        Rect::new(chip_x, chip_y, (r.right() - chip_x).max(0.0), 24.0),
+        FontStyle::Sans(11.5),
+        if fr.error.is_some() {
+            p.palette.bad
+        } else {
+            p.palette.tx2
+        },
+    )?;
+
+    let list_top = chip_y + 34.0;
+    p.ctx
+        .draw_hline(r.x, r.right(), list_top - 4.0, p.palette.div_soft);
+    let list = Rect::new(
+        r.x,
+        list_top,
+        r.width,
+        (r.bottom() - list_top).max(0.0),
+    );
+    let item_h = 74.0;
+    let offset = p.scroll(
+        list,
+        ScrollArea::Overlay,
+        p.state.overlay_scroll,
+        fr.preview.len() as f32 * item_h,
+    );
+    p.clipped(list, |p| {
+        if fr.preview.is_empty() {
+            return widgets::empty_state::draw(
+                p,
+                list,
+                IconKind::Search,
+                if fr.find.is_empty() {
+                    "等待输入查找内容"
+                } else {
+                    "无匹配的字符串值"
+                },
+                "仅针对当前搜索结果中的 REG_SZ / REG_EXPAND_SZ / REG_MULTI_SZ 值生效。",
+                None,
+            );
+        }
+        for i in row_range(fr.preview.len(), offset, list.height, item_h) {
+            let item = &fr.preview[i];
+            let card = Rect::new(
+                list.x,
+                list.y + i as f32 * item_h - offset,
+                (list.width - 10.0).max(0.0),
+                item_h - 6.0,
+            );
+            p.ctx
+                .draw_pill(card, p.palette.base, p.palette.div_soft, theme::R_SM);
+            let bw = p.badge_width(item.reg_type)?;
+            p.badge(
+                Rect::new(card.right() - bw - 8.0, card.y + 6.0, bw, 17.0),
+                item.reg_type,
+            )?;
+            let name = if item.value_name.is_empty() {
+                "(默认)"
+            } else {
+                &item.value_name
+            };
+            let header = format!("{}  ·  {}", name, item.path);
+            p.text(
+                &header,
+                Rect::new(card.x + 10.0, card.y + 5.0, (card.width - bw - 26.0).max(0.0), 19.0),
+                FontStyle::Semibold(11.5),
+                p.palette.tx,
+            )?;
+            p.text(
+                &format!("- {}", item.before),
+                Rect::new(card.x + 10.0, card.y + 26.0, card.width - 20.0, 18.0),
+                FontStyle::Mono(11.0),
+                p.palette.bad,
+            )?;
+            p.text(
+                &format!("+ {}", item.after),
+                Rect::new(card.x + 10.0, card.y + 45.0, card.width - 20.0, 18.0),
+                FontStyle::Mono(11.0),
+                p.palette.ok,
+            )?;
+        }
+        Ok(())
+    })
 }
 
 fn export(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {

@@ -377,6 +377,20 @@ fn file_dialog(suggested: &str, save: bool) -> AppResult<Option<PathBuf>> {
     Ok(Some(PathBuf::from(OsString::from_wide(&file[..end]))))
 }
 
+pub(super) fn reveal_in_explorer(path: &str, select: bool) -> AppResult<()> {
+    use std::os::windows::process::CommandExt;
+    let mut command = std::process::Command::new("explorer.exe");
+    if select {
+        command.raw_arg(format!("/select,\"{path}\""));
+    } else {
+        command.raw_arg(format!("\"{path}\""));
+    }
+    command
+        .spawn()
+        .map_err(|e| AppError::Operation(format!("启动资源管理器失败：{e}")))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

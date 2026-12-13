@@ -134,16 +134,21 @@ fn action_icon(action: ContextAction) -> IconKind {
         | ContextAction::CloseInspector => IconKind::Close,
         ContextAction::Watch => IconKind::Record,
         ContextAction::OpenTab | ContextAction::DuplicateTab => IconKind::Split,
-        ContextAction::LocateInTree => IconKind::LocateFile,
+        ContextAction::LocateInTree
+        | ContextAction::LocateFile
+        | ContextAction::JumpClsid
+        | ContextAction::JumpRegistryPath => IconKind::LocateFile,
         ContextAction::RollbackHistory | ContextAction::TextUndo => IconKind::Undo,
         ContextAction::TextRedo => IconKind::Redo,
-        ContextAction::TextPaste => IconKind::Clipboard,
+        ContextAction::TextPaste | ContextAction::PasteHere => IconKind::Clipboard,
         ContextAction::CopyHex => IconKind::Bytes,
         ContextAction::CopyPath
         | ContextAction::CopyKeyName
         | ContextAction::CopyName
         | ContextAction::CopyData
         | ContextAction::CopyValueOrDecode
+        | ContextAction::CopySubkey
+        | ContextAction::CopyValueItem
         | ContextAction::TextCut
         | ContextAction::TextCopy
         | ContextAction::TextSelectAll => IconKind::Copy,
