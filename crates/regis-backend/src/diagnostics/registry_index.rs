@@ -1526,11 +1526,11 @@ fn scan_software_config(
                             );
                         }
                     } else {
-                        for app_idx in 0..app_count {
+                        for (app_idx, app) in matcher.apps.iter().enumerate() {
                             check_cancel(cancel, cancel_token)?;
                             evaluate_software_child(
                                 app_idx,
-                                &matcher.apps[app_idx],
+                                app,
                                 exact_pub_apps,
                                 &child_path,
                                 &child_values,
