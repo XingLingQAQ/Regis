@@ -224,8 +224,10 @@ fn save_uses_the_previewed_bytes_and_closed_or_unready_views_cannot_save() {
         panic!()
     };
     let units: Vec<_> = contents[2..]
-        .chunks_exact(2)
-        .map(|p| u16::from_le_bytes([p[0], p[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|p| u16::from_le_bytes(*p))
         .collect();
     assert_eq!(String::from_utf16(&units).unwrap(), expected);
     state.close_overlays();

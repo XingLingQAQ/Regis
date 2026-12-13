@@ -45,10 +45,12 @@ fn find_rc_exe() -> Option<PathBuf> {
             }
         }
     }
-    let arch = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
-        Ok("x86") => "x86",
-        Ok("aarch64") => "arm64",
-        _ => "x64",
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else if cfg!(target_arch = "x86") {
+        "x86"
+    } else {
+        "x64"
     };
     let kits_bin = Path::new(r"C:\Program Files (x86)\Windows Kits\10\bin");
     let mut versions: Vec<PathBuf> = std::fs::read_dir(kits_bin)

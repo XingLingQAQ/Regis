@@ -50,33 +50,58 @@ jobs:
       commit: ${{ needs.source.outputs.sha }}
 
   build:
-    name: Build (Windows x64)
+    name: Build (${{ matrix.arch }})
     needs: [source, ci]
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ needs.source.outputs.tag }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            arch: x64
+            pe_machine: "0x8664"
+          - target: aarch64-pc-windows-msvc
+            arch: arm64
+            pe_machine: "0xAA64"
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
 
-      - name: Install Rust toolchain
+      - name: Install Rust toolchain (${{ matrix.target }})
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.target }}
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: release-x64
+          key: release-${{ matrix.arch }}
 
-      - name: Build release pair and package portable archive
+      - name: Build portable archive and native Fluent 2 installer
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $target = "x86_64-pc-windows-msvc"
+          $target = "${{ matrix.target }}"
+          $arch = "${{ matrix.arch }}"
+          $expectedMachine = [Convert]::ToUInt16("${{ matrix.pe_machine }}", 16)
           $version = $env:RELEASE_TAG.TrimStart('v')
+
+          function Assert-PeMachine([string]$Path, [uint16]$Expected) {
+            if (!(Test-Path -LiteralPath $Path)) { throw "Missing PE file: $Path" }
+            $bytes = [System.IO.File]::ReadAllBytes($Path)
+            if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+              throw "Not a valid MZ/PE executable: $Path"
+            }
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne $Expected) {
+              throw ("PE machine mismatch for {0}: got 0x{1:X4}, expected 0x{2:X4}" -f $Path, $machine, $Expected)
+            }
+          }
 
           cargo build --locked --release --target $target -p regis-app -p regis-cli-shim
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -90,22 +115,28 @@ jobs:
           if (!(Test-Path -LiteralPath $regisComSrc)) { throw "Missing regis-com.exe" }
 
           Copy-Item -Force -LiteralPath $regisComSrc -Destination $regisCom
+          Assert-PeMachine $regisExe $expectedMachine
+          Assert-PeMachine $regisCom $expectedMachine
 
           $comSize = (Get-Item -LiteralPath $regisCom).Length
           if ($comSize -gt 150000) {
             throw "Compact regis.com exceeds 150 KB ($comSize bytes)"
           }
 
-          $verOut = (& $regisCom --version).Trim()
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $expected = "Regis $version"
-          if ($verOut -ne $expected) {
-            throw "Version output mismatch: got '$verOut', expected '$expected'"
+          if ($arch -eq "x64") {
+            $verOut = (& $regisCom --version).Trim()
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $expected = "Regis $version"
+            if ($verOut -ne $expected) {
+              throw "Version output mismatch: got '$verOut', expected '$expected'"
+            }
+            Write-Host "Verified CLI output: $verOut (regis.com: $comSize bytes)"
+          } else {
+            Write-Host "Verified ARM64 PE headers (regis.com: $comSize bytes)"
           }
-          Write-Host "Verified CLI output: $verOut (regis.com: $comSize bytes)"
 
-          $stage = Join-Path $env:RUNNER_TEMP "regis-stage"
-          $dist = Join-Path $env:RUNNER_TEMP "regis-dist"
+          $stage = Join-Path $env:RUNNER_TEMP "regis-stage-$arch"
+          $dist = Join-Path $env:RUNNER_TEMP "regis-dist-$arch"
           New-Item -ItemType Directory -Force -Path $stage, $dist | Out-Null
 
           Copy-Item -LiteralPath $regisExe -Destination (Join-Path $stage "regis.exe")
@@ -113,15 +144,34 @@ jobs:
           Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $stage "LICENSE")
           Copy-Item -LiteralPath "README.md" -Destination (Join-Path $stage "README.md")
 
-          $zipName = "Regis-$env:RELEASE_TAG-windows-x64.zip"
+          $zipName = "Regis-$env:RELEASE_TAG-windows-$arch.zip"
           $zipPath = Join-Path $dist $zipName
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zipPath -Force
-          Write-Host "Created archive: $zipPath"
+          if (!(Test-Path -LiteralPath $zipPath) -or (Get-Item -LiteralPath $zipPath).Length -le 0) {
+            throw "Portable zip missing or empty: $zipPath"
+          }
+          Write-Host "Created portable archive: $zipPath"
+
+          $env:REGIS_SETUP_PAYLOAD_DIR = $stage
+          cargo build --locked --release --target $target -p regis-installer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setupSrc = Join-Path $releaseDir "regis-setup.exe"
+          $setupName = "Regis-Setup-$env:RELEASE_TAG-windows-$arch.exe"
+          $setupDest = Join-Path $dist $setupName
+          Assert-PeMachine $setupSrc $expectedMachine
+          Copy-Item -Force -LiteralPath $setupSrc -Destination $setupDest
+          if ((Get-Item -LiteralPath $setupDest).Length -le 0) {
+            throw "Installer binary empty: $setupDest"
+          }
+          Write-Host "Created installer: $setupDest ($((Get-Item -LiteralPath $setupDest).Length) bytes)"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: regis-x64
-          path: ${{ runner.temp }}/regis-dist/Regis-${{ needs.source.outputs.tag }}-windows-x64.zip
+          name: regis-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/regis-dist-${{ matrix.arch }}/Regis-${{ needs.source.outputs.tag }}-windows-${{ matrix.arch }}.zip
+            ${{ runner.temp }}/regis-dist-${{ matrix.arch }}/Regis-Setup-${{ needs.source.outputs.tag }}-windows-${{ matrix.arch }}.exe
           if-no-files-found: error
 
   publish:
@@ -155,9 +205,12 @@ jobs:
         working-directory: release-assets
         run: |
           set -euo pipefail
-          test -s "Regis-$RELEASE_TAG-windows-x64.zip"
-          test "$(find . -type f | wc -l)" = "1"
-          sha256sum *.zip > SHA256SUMS.txt
+          for arch in x64 arm64; do
+            test -s "Regis-Setup-$RELEASE_TAG-windows-$arch.exe"
+            test -s "Regis-$RELEASE_TAG-windows-$arch.zip"
+          done
+          test "$(find . -type f | wc -l)" = "4"
+          sha256sum *.exe *.zip > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
 
@@ -230,25 +283,37 @@ jobs:
               lines.append("")
 
           assets_dir = Path("release-assets")
-          expected_files = [
-              (f"Regis-{tag}-windows-x64.zip", "Windows x64 便携版（含 `regis.exe`、`regis.com`、`LICENSE`、`README.md`）"),
-          ]
 
           def fmt_size(num_bytes: int) -> str:
               if num_bytes >= 1024 * 1024:
                   return f"{num_bytes / (1024 * 1024):.2f} MB"
               return f"{num_bytes / 1024:.1f} KB"
 
-          lines.append("### 下载与校验文件")
-          for fname, desc in expected_files:
-              fpath = assets_dir / fname
-              size_str = fmt_size(fpath.stat().st_size)
-              lines.append(f"- `{fname}` ({size_str}) — {desc}")
-          sums_path = assets_dir / "SHA256SUMS.txt"
-          sums_size = fmt_size(sums_path.stat().st_size) if sums_path.exists() else "未知大小"
-          lines.append(f"- `SHA256SUMS.txt` ({sums_size}) — SHA-256 校验摘要")
+          def file_size(name: str) -> str:
+              return fmt_size((assets_dir / name).stat().st_size)
+
+          setup_x64 = f"Regis-Setup-{tag}-windows-x64.exe"
+          setup_arm64 = f"Regis-Setup-{tag}-windows-arm64.exe"
+          zip_x64 = f"Regis-{tag}-windows-x64.zip"
+          zip_arm64 = f"Regis-{tag}-windows-arm64.zip"
+
+          lines.append("### 安装版（推荐）")
+          lines.append("")
+          lines.append("| 架构 | 文件名 | 大小 | 说明 |")
+          lines.append("| --- | --- | --- | --- |")
+          lines.append(f"| x64 (AMD64) | `{setup_x64}` | {file_size(setup_x64)} | 原生 Fluent 2 安装/卸载向导（含快捷方式与 PATH 配置） |")
+          lines.append(f"| ARM64 | `{setup_arm64}` | {file_size(setup_arm64)} | 原生 Fluent 2 安装/卸载向导（Windows on ARM） |")
           lines.append("")
 
+          lines.append("### 便携版（免安装）")
+          lines.append("")
+          lines.append("| 架构 | 文件名 | 大小 | 说明 |")
+          lines.append("| --- | --- | --- | --- |")
+          lines.append(f"| x64 (AMD64) | `{zip_x64}` | {file_size(zip_x64)} | 解压即用（含 `regis.exe`、`regis.com`、`LICENSE`、`README.md`） |")
+          lines.append(f"| ARM64 | `{zip_arm64}` | {file_size(zip_arm64)} | 解压即用（Windows on ARM） |")
+          lines.append("")
+
+          sums_path = assets_dir / "SHA256SUMS.txt"
           if sums_path.exists():
               lines.append("### SHA256SUMS.txt 摘要")
               lines.append("```text")
@@ -258,7 +323,13 @@ jobs:
 
           lines.append("### 使用提示")
           lines.append(
-              "解压后请保持 `regis.exe` 与 `regis.com` 位于同一目录；如需绿色便携模式，可在同目录新建空文件 `regis.portable`。同源 SHA-256 校验用于验证下载完整性，不能代替发布者签名。"
+              "- **安装版**支持在 Windows「已安装的应用」中一键卸载，也可通过 `--silent --dir <路径>` 静默部署。"
+          )
+          lines.append(
+              "- **便携版**解压后请保持 `regis.exe` 与 `regis.com` 位于同一目录；如需绿色模式，可在同目录新建空文件 `regis.portable`。"
+          )
+          lines.append(
+              "- 同源 SHA-256 校验用于验证下载完整性，不能代替发布者签名。"
           )
           lines.append("")
 
@@ -276,4 +347,4 @@ jobs:
           TAG="${RELEASE_TAG}"
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$(git rev-parse HEAD)"
-          gh release create "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt --verify-tag --title "Regis $TAG" --notes-file release_notes.md
+          gh release create "$TAG" release-assets/*.exe release-assets/*.zip release-assets/SHA256SUMS.txt --verify-tag --title "Regis $TAG" --notes-file release_notes.md

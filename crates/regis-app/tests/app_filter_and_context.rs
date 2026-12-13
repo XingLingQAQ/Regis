@@ -50,8 +50,10 @@ fn wait_until(
 fn decode_utf16le_reg(bytes: &[u8]) -> String {
     assert!(bytes.starts_with(&[0xff, 0xfe]), "expected UTF-16LE BOM");
     let units: Vec<u16> = bytes[2..]
-        .chunks_exact(2)
-        .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|chunk| u16::from_le_bytes(*chunk))
         .collect();
     String::from_utf16(&units).unwrap()
 }

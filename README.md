@@ -5,7 +5,7 @@
   <p>纯原生渲染 · 默认只读保护 · 跨重启修改回退 · 快照对比与恢复 · 应用足迹浏览 · AI 安全接入</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11" />
+    <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64%20%7C%20ARM64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 x64 & ARM64" />
     <img src="https://img.shields.io/badge/UI-Fluent%202%20%C2%B7%20Direct2D%20Native-111827?style=flat-square" alt="Fluent 2 Native" />
     <img src="https://img.shields.io/badge/Version-0.1.0-0B84E3?style=flat-square" alt="Version 0.1.0" />
     <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="MIT License" />
@@ -82,9 +82,23 @@ Windows 自带的注册表编辑器几十年来几乎没有变化：缺少撤销
 
 ---
 
+## 下载与安装
+
+前往 [GitHub Releases](https://github.com/XingLingQAQ/Regis/releases) 下载对应架构的发行包：
+
+| 版本类型 | x64 (AMD64) | ARM64 | 适用场景 |
+| --- | --- | --- | --- |
+| **安装版（推荐）** | `Regis-Setup-v0.1.0-windows-x64.exe` | `Regis-Setup-v0.1.0-windows-arm64.exe` | 原生 Fluent 2 安装向导，支持自定义目录、快捷方式、用户 `PATH` 注册及 Windows「已安装的应用」一键卸载 |
+| **便携版** | `Regis-v0.1.0-windows-x64.zip` | `Regis-v0.1.0-windows-arm64.zip` | 免安装解压即用，适合 U 盘或隔离环境 |
+
+- **如何选择架构**：绝大多数 Intel / AMD 台式机与笔记本选择 **x64 (AMD64)**；搭载骁龙（Snapdragon）等 ARM 处理器的 Windows 11 设备选择 **ARM64**。
+- **静默安装 / 卸载**：安装程序支持命令行静默部署（`Regis-Setup-*.exe --silent --dir <目录>`，可选 `--no-desktop-shortcut`、`--no-start-menu`、`--no-path`）与静默卸载（`uninstall.exe --uninstall --silent`）。
+
+---
+
 ## 系统要求与使用说明
 
-- **操作系统**：Windows 10 / Windows 11（64 位 x64）
+- **操作系统**：Windows 10 / Windows 11（64 位 x64 与 ARM64）
 - **文件组成**：发行目录包含 `regis.exe`（图形界面主程序）与 `regis.com`（命令行转发器），请保持两者位于同一目录。
 - **绿色便携模式**：在 `regis.exe` 同目录新建一个空文件 `regis.portable`，即可将配置、撤销日志与索引缓存保存在程序目录内，不写入系统用户目录。
 - **命令行常用示例**：

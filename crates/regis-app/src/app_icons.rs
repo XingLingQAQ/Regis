@@ -1124,12 +1124,17 @@ mod win32 {
             }
             let mut bgra = read_dib_bgra(mem_dc.0, color_bm.0, width, height)?;
 
-            let has_alpha = bgra.chunks_exact(4).any(|px| px[3] != 0);
+            let has_alpha = bgra.as_chunks::<4>().0.iter().any(|px| px[3] != 0);
             if !has_alpha {
                 if !mask_bm.0.is_null()
                     && let Some(mask) = read_dib_bgra(mem_dc.0, mask_bm.0, width, height)
                 {
-                    for (px, mask_px) in bgra.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+                    for (px, mask_px) in bgra
+                        .as_chunks_mut::<4>()
+                        .0
+                        .iter_mut()
+                        .zip(mask.as_chunks::<4>().0)
+                    {
                         if mask_px[0] == 0 {
                             px[3] = 255;
                         } else {
@@ -1137,14 +1142,14 @@ mod win32 {
                         }
                     }
                 } else {
-                    for px in bgra.chunks_exact_mut(4) {
+                    for px in bgra.as_chunks_mut::<4>().0 {
                         px[3] = 255;
                     }
                 }
             }
 
             // Direct2D expects premultiplied BGRA (D2D1_ALPHA_MODE_PREMULTIPLIED).
-            for px in bgra.chunks_exact_mut(4) {
+            for px in bgra.as_chunks_mut::<4>().0 {
                 let a = u16::from(px[3]);
                 px[0] = ((u16::from(px[0]) * a + 127) / 255) as u8;
                 px[1] = ((u16::from(px[1]) * a + 127) / 255) as u8;
@@ -1165,7 +1170,12 @@ mod win32 {
             let half = (width as usize) * (height as usize) * 4;
             let (and_plane, xor_plane) = mask.split_at(half);
             let mut bgra = Vec::with_capacity(half);
-            for (and_px, xor_px) in and_plane.chunks_exact(4).zip(xor_plane.chunks_exact(4)) {
+            for (and_px, xor_px) in and_plane
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(xor_plane.as_chunks::<4>().0)
+            {
                 let and_set = and_px[0] != 0;
                 let xor_set = xor_px[0] != 0;
                 if !and_set {
@@ -1492,7 +1502,7 @@ mod tests {
             assert!(bmp.width > 0 && bmp.height > 0);
             assert_eq!(bmp.bgra.len(), (bmp.width * bmp.height * 4) as usize);
             assert!(
-                bmp.bgra.chunks_exact(4).any(|px| px[3] > 0),
+                bmp.bgra.as_chunks::<4>().0.iter().any(|px| px[3] > 0),
                 "expected at least one opaque/translucent pixel"
             );
         }

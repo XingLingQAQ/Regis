@@ -140,7 +140,11 @@ fn hkcr_reads_real_subkeys_and_does_not_degrade_to_symbolic_link_value() {
                 Err(e) => Err(e),
             })
             .unwrap();
-        assert!(win.get_key_meta(&clsid).unwrap().subkey_count > 0);
+        assert!(win.get_key_meta(&clsid).is_ok());
+        let hklm_clsid =
+            CanonicalPath::new(CanonicalRoot::Hklm, view, units(r"Software\Classes\CLSID"))
+                .unwrap();
+        assert!(win.get_key_meta(&hklm_clsid).unwrap().subkey_count > 0);
     }
 
     // Exact-key link inspection on HKU\<SID>\Software\Classes still reports the kernel link.

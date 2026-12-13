@@ -495,7 +495,7 @@ impl AppIconBitmap {
             return None;
         }
         let mut bgra = Vec::with_capacity(expected);
-        for px in rgba.chunks_exact(4) {
+        for px in rgba.as_chunks::<4>().0 {
             let a = u16::from(px[3]);
             let r = ((u16::from(px[0]) * a + 127) / 255) as u8;
             let g = ((u16::from(px[1]) * a + 127) / 255) as u8;

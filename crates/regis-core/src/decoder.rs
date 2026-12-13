@@ -562,11 +562,8 @@ pub fn decode_cursor(bytes: &[u8], offset: usize, kind: CursorType) -> RegResult
             let authority =
                 u64::from_be_bytes([0, 0, data[2], data[3], data[4], data[5], data[6], data[7]]);
             let mut sid = format!("S-1-{authority}");
-            for part in data[8..].chunks_exact(4) {
-                sid.push_str(&format!(
-                    "-{}",
-                    u32::from_le_bytes([part[0], part[1], part[2], part[3]])
-                ));
+            for part in data[8..].as_chunks::<4>().0 {
+                sid.push_str(&format!("-{}", u32::from_le_bytes(*part)));
             }
             Ok(CursorValue::Sid(decode_sid(&sid)?))
         }
