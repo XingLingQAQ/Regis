@@ -41,15 +41,20 @@ impl SearchBuffer {
     }
 }
 
-
 #[cfg(test)]
 mod search_limits {
     use super::*;
 
     fn row(preview: String) -> (SearchResult, bool) {
-        (SearchResult {
-            path: r"HKCU\Software".into(), name: "Value".into(), preview, reg_type: RegType::Sz,
-        }, false)
+        (
+            SearchResult {
+                path: r"HKCU\Software".into(),
+                name: "Value".into(),
+                preview,
+                reg_type: RegType::Sz,
+            },
+            false,
+        )
     }
 
     #[test]
@@ -349,7 +354,9 @@ impl AppController<'_> {
     ) -> AppResult<()> {
         self.read_workers.retain(|worker| !worker.is_finished());
         if self.read_cancel.is_cancelled() || self.read_workers.len() >= 16 {
-            return Err(AppError::Operation("后台读取繁忙或窗口已关闭，请稍后再试".into()));
+            return Err(AppError::Operation(
+                "后台读取繁忙或窗口已关闭，请稍后再试".into(),
+            ));
         }
         let sender = self.sender.clone();
         let cancel = self.read_cancel.clone();
@@ -413,8 +420,10 @@ impl AppController<'_> {
             // Cap the entire retained result set, not just a single message.
             // This also bounds the number of queued batches when the window is busy.
             let buffer = std::sync::Mutex::new(SearchBuffer::default());
-            let result = ParallelSearcher::new(backend.raw.as_ref())
-                .search_interactive(&query, &cancel, |hit| {
+            let result = ParallelSearcher::new(backend.raw.as_ref()).search_interactive(
+                &query,
+                &cancel,
+                |hit| {
                     let enabled = match &hit.target {
                         SearchTarget::Key => filters.keys,
                         SearchTarget::ValueName(_) => filters.names,
@@ -466,12 +475,17 @@ impl AppController<'_> {
                         Ok(None) => {}
                         Err(_) => buffer.skipped = buffer.skipped.saturating_add(1),
                     }
-                });
+                },
+            );
             let buffer = buffer.into_inner().unwrap_or_else(|e| e.into_inner());
             if !buffer.batch.is_empty() && !cancel.is_cancelled() {
-                deliver(&sender, BackgroundEvent::SearchBatch(generation, buffer.batch));
+                deliver(
+                    &sender,
+                    BackgroundEvent::SearchBatch(generation, buffer.batch),
+                );
             }
-            let result = result.map(|(_, skipped)| (skipped.saturating_add(buffer.skipped), buffer.omitted))
+            let result = result
+                .map(|(_, skipped)| (skipped.saturating_add(buffer.skipped), buffer.omitted))
                 .map_err(Into::into);
             deliver(&sender, BackgroundEvent::SearchDone(generation, result));
         })?;
@@ -658,11 +672,17 @@ impl AppController<'_> {
         Ok(())
     }
     pub(super) fn compare_snapshot(&mut self, state: &mut UiState, id: u64) -> AppResult<()> {
-        let saved = self.snapshots.get(&id)
+        let saved = self
+            .snapshots
+            .get(&id)
             .ok_or_else(|| AppError::Operation("快照已过期或不存在".into()))?;
-        let backend = saved.reader.upgrade()
+        let backend = saved
+            .reader
+            .upgrade()
             .filter(|reader| Arc::ptr_eq(reader, &self.backend.raw))
-            .ok_or_else(|| AppError::Operation("快照所属会话已关闭或已切换，不能与其他目标比较".into()))?;
+            .ok_or_else(|| {
+                AppError::Operation("快照所属会话已关闭或已切换，不能与其他目标比较".into())
+            })?;
         let before = saved.data.clone();
         let (generation, cancel) = self.begin_tool(state, DiagnosticKind::SnapshotDiff);
         state.snapshot_diff.clear();
@@ -721,7 +741,8 @@ impl AppController<'_> {
             text: String::new(),
         };
         self.spawn_read(move |sender, cancel| {
-            let result = backend.snapshot_subtree(&path)
+            let result = backend
+                .snapshot_subtree(&path)
                 .and_then(|s| export(&s.to_document(), format))
                 .map_err(Into::into);
             if !cancel.is_cancelled() {
@@ -735,10 +756,17 @@ impl AppController<'_> {
         path: &str,
         format: ExportFormat,
     ) -> AppResult<()> {
-        let plan = self.export_plan.as_ref().filter(|plan| {
-            plan.path == path && plan.format == format && plan.is_current(self, state)
-                && !plan.text.is_empty() && plan.text == state.export_preview
-        }).ok_or_else(|| AppError::Operation("导出预览不可用或已过期，请重新加载".into()))?;
+        let plan = self
+            .export_plan
+            .as_ref()
+            .filter(|plan| {
+                plan.path == path
+                    && plan.format == format
+                    && plan.is_current(self, state)
+                    && !plan.text.is_empty()
+                    && plan.text == state.export_preview
+            })
+            .ok_or_else(|| AppError::Operation("导出预览不可用或已过期，请重新加载".into()))?;
         self.host_actions.push(plan.save());
         Ok(())
     }
@@ -752,14 +780,22 @@ impl AppController<'_> {
     pub fn poll(&mut self, state: &mut UiState) -> bool {
         let _timing = regis_d2d::diagnostics::span("controller.poll");
         let mut changed = false;
-        if self.export_plan.as_ref().is_some_and(|plan| !plan.is_current(self, state)) {
+        if self
+            .export_plan
+            .as_ref()
+            .is_some_and(|plan| !plan.is_current(self, state))
+        {
             self.export_plan = None;
             state.export_preview.clear();
             changed = true;
         }
-        if self.active_search.as_ref().is_some_and(|(request, filters)| {
-            request != &state.search || filters != &state.search_filters
-        }) {
+        if self
+            .active_search
+            .as_ref()
+            .is_some_and(|(request, filters)| {
+                request != &state.search || filters != &state.search_filters
+            })
+        {
             self.search_cancel.cancel();
             self.search_generation = self.search_generation.wrapping_add(1);
             self.active_search = None;
@@ -937,13 +973,16 @@ impl AppController<'_> {
                 let bytes = snapshot.size().bytes;
                 const BUDGET: u64 = 128 * 1024 * 1024;
                 if bytes > BUDGET {
-                    state.snapshot_slot.state = LoadState::Error("快照超出 128 MiB 内存预算".into());
+                    state.snapshot_slot.state =
+                        LoadState::Error("快照超出 128 MiB 内存预算".into());
                     return Err(AppError::Operation("快照超出 128 MiB 内存预算".into()));
                 }
                 while self.snapshots.len() >= 16
                     || self.snapshots.values().map(|item| item.bytes).sum::<u64>() > BUDGET - bytes
                 {
-                    let Some((expired, _)) = self.snapshots.pop_first() else { break; };
+                    let Some((expired, _)) = self.snapshots.pop_first() else {
+                        break;
+                    };
                     state.snapshots.retain(|item| item.id != expired);
                 }
                 state.snapshots.push(SnapshotItem {
@@ -954,13 +993,20 @@ impl AppController<'_> {
                         snapshot.roots[0].view, snapshot.losses
                     ),
                 });
-                self.snapshots.insert(id, SavedSnapshot {
-                    reader: Arc::downgrade(&backend),
-                    data: Arc::new(snapshot),
-                    bytes,
-                });
+                self.snapshots.insert(
+                    id,
+                    SavedSnapshot {
+                        reader: Arc::downgrade(&backend),
+                        data: Arc::new(snapshot),
+                        bytes,
+                    },
+                );
             }
-            BackgroundEvent::Export { mut plan, save, result } => {
+            BackgroundEvent::Export {
+                mut plan,
+                save,
+                result,
+            } => {
                 if !plan.is_current(self, state) {
                     return Ok(());
                 }

@@ -927,7 +927,9 @@ fn app_paths_merges_chrome_into_google_chrome_and_skips_windows_system_stubs() {
 fn portable_scan_skips_heavy_classes_subtrees_and_avoids_duplicate_software_views() {
     let backend = MemoryBackend::new();
     backend.mount_root(CanonicalRoot::Hklm).unwrap();
-    backend.mount_root(CanonicalRoot::Hku(TEST_SID.into())).unwrap();
+    backend
+        .mount_root(CanonicalRoot::Hku(TEST_SID.into()))
+        .unwrap();
 
     // Portable software config under HKCU\Software
     let portable = hkcu(RegView::Bits64, r"Software\AcmePortable");
@@ -945,7 +947,10 @@ fn portable_scan_skips_heavy_classes_subtrees_and_avoids_duplicate_software_view
     backend
         .set_value(
             &clsid_entry,
-            &value("", RegValueData::string(r"C:\Portable\AcmePortable\com.dll")),
+            &value(
+                "",
+                RegValueData::string(r"C:\Portable\AcmePortable\com.dll"),
+            ),
         )
         .unwrap();
 

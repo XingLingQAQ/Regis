@@ -76,21 +76,15 @@ fn sample_app_filter() -> AppFilterState {
 fn context_menu_place_prevents_window_overflow() {
     let bounds = crate::Rect::new(0.0, 0.0, 960.0, 600.0);
     let size = crate::Size::new(240.0, 260.0);
-    let bottom_right = crate::ui::widgets::context_menu::place_menu(
-        crate::Point::new(950.0, 590.0),
-        size,
-        bounds,
-    );
+    let bottom_right =
+        crate::ui::widgets::context_menu::place_menu(crate::Point::new(950.0, 590.0), size, bounds);
     assert!(bottom_right.x >= 6.0);
     assert!(bottom_right.y >= 6.0);
     assert!(bottom_right.right() <= bounds.right() - 6.0 + 0.01);
     assert!(bottom_right.bottom() <= bounds.bottom() - 6.0 + 0.01);
 
-    let top_left = crate::ui::widgets::context_menu::place_menu(
-        crate::Point::new(0.0, 0.0),
-        size,
-        bounds,
-    );
+    let top_left =
+        crate::ui::widgets::context_menu::place_menu(crate::Point::new(0.0, 0.0), size, bounds);
     assert!(top_left.x >= 6.0);
     assert!(top_left.y >= 6.0);
 }
@@ -609,14 +603,9 @@ mod native {
                 .iter()
                 .any(|h| h.target == HitTarget::Back)
         );
-        assert!(
-            !view
-                .hit_map()
-                .regions()
-                .iter()
-                .any(|h| h.target == HitTarget::InspectorPivot(InspectorPivot::Permissions)
-                    && h.rect.x < 700.0)
-        );
+        assert!(!view.hit_map().regions().iter().any(|h| h.target
+            == HitTarget::InspectorPivot(InspectorPivot::Permissions)
+            && h.rect.x < 700.0));
 
         // AccessDenied via explicit KeyLoadError
         view.state
@@ -655,13 +644,19 @@ mod native {
         let mut view = RegisView::new(sample::workspace());
 
         // Empty string word selection & constrained clamping
-        let mut sel = TextSelection { anchor: 99, caret: 99 };
+        let mut sel = TextSelection {
+            anchor: 99,
+            caret: 99,
+        };
         sel.select_word("", 5);
         assert_eq!(sel.range(), 0..0);
 
         // Multi-byte Chinese + UTF-16 surrogate pair emoji
         let unicode = "注册表😀测试Key";
-        let mut sel_uni = TextSelection { anchor: 1, caret: 11 };
+        let mut sel_uni = TextSelection {
+            anchor: 1,
+            caret: 11,
+        };
         let safe = sel_uni.constrained(unicode);
         assert!(unicode.is_char_boundary(safe.anchor));
         assert!(unicode.is_char_boundary(safe.caret));
@@ -764,11 +759,7 @@ mod native {
                     Rect::new(8.0, 8.0, 16.0, 16.0),
                     crate::theme::INK,
                 )?;
-                IconKind::BrandMark.draw(
-                    ctx,
-                    Rect::new(32.0, 8.0, 20.0, 20.0),
-                    crate::theme::INK,
-                )
+                IconKind::BrandMark.draw(ctx, Rect::new(32.0, 8.0, 20.0, 20.0), crate::theme::INK)
             })?;
         }
 
@@ -788,7 +779,8 @@ mod native {
         assert!(rec_block.height <= 340.0);
 
         view.state.linter_slot.state = LoadState::Error("访问被拒绝".into());
-        view.state.open_modal(ActiveModal::Toolbox(ToolboxTab::Linter));
+        view.state
+            .open_modal(ActiveModal::Toolbox(ToolboxTab::Linter));
         paint(&mut view, &mut surface, size)?;
 
         view.state.history.clear();
@@ -822,11 +814,8 @@ mod native {
 
         // Tooltip labels reflect inline search shortcut
         assert_eq!(
-            crate::ui::widgets::tooltip::label(
-                &HitTarget::Focus(TextFocus::Search),
-                &view.state
-            )
-            .as_deref(),
+            crate::ui::widgets::tooltip::label(&HitTarget::Focus(TextFocus::Search), &view.state)
+                .as_deref(),
             Some("全局搜索注册表 (Ctrl+F / Ctrl+E)")
         );
         Ok(())
@@ -902,10 +891,7 @@ mod native {
         assert_eq!(hit_code(Point::new(blank_x, 2.0), false), HTTOP);
         assert_eq!(hit_code(Point::new(2.0, 2.0), false), HTTOPLEFT);
         assert_eq!(hit_code(Point::new(size.width - 2.0, 45.0), false), HTRIGHT);
-        assert_eq!(
-            hit_code(Point::new(size.width - 10.0, 2.0), true),
-            HTCLIENT
-        );
+        assert_eq!(hit_code(Point::new(size.width - 10.0, 2.0), true), HTCLIENT);
 
         // Bottom dock and status bar must remain completely inside standard & minimum windows.
         for win_size in [Size::new(960.0, 600.0), Size::new(1440.0, 900.0)] {
@@ -1091,10 +1077,7 @@ mod native {
         state.app_filter = sample_app_filter();
         state.app_filter.index_from_cache = true;
         state.app_filter.index_last_updated_label = "2分钟前更新".into();
-        assert_eq!(
-            state.app_filter.freshness_label(),
-            "已缓存 · 2分钟前更新"
-        );
+        assert_eq!(state.app_filter.freshness_label(), "已缓存 · 2分钟前更新");
 
         let main_rect = Rect::new(260.0, 88.0, 700.0, 600.0);
         assert!(app_filter_view::index_banner_rect(main_rect, &state.app_filter).is_none());
@@ -1106,12 +1089,9 @@ mod native {
         assert!(state.app_filter.index_in_progress);
         assert_eq!(state.app_filter.hits_state, LoadState::Ready);
 
-        state.app_filter.update_indexing(
-            0.45,
-            "正在索引应用与注册表…",
-            12_480,
-            42,
-        );
+        state
+            .app_filter
+            .update_indexing(0.45, "正在索引应用与注册表…", 12_480, 42);
         assert_eq!(
             state.app_filter.indexing_summary_text(),
             "正在索引应用与注册表… 45% · 已扫描 12,480 键 · 已索引 42 个应用"
@@ -1173,8 +1153,7 @@ mod native {
         state.app_filter.selected_app = Some(0);
         state.app_filter.hits_state = LoadState::Ready;
         state.app_filter.include_inferred = false;
-        let key_path =
-            r"HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\Android Studio";
+        let key_path = r"HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\Android Studio";
         state.app_filter.hits = vec![
             AppRegistryHit {
                 path: key_path.into(),
@@ -1403,8 +1382,14 @@ mod native {
         })?;
 
         let m = single_metrics.expect("single-line metrics");
-        assert!(!m.wrapped, "single-line dry-run banner must not wrap at 760 DIP");
-        assert_eq!(m.rect.height, crate::ui::widgets::info_bar::SINGLE_LINE_HEIGHT);
+        assert!(
+            !m.wrapped,
+            "single-line dry-run banner must not wrap at 760 DIP"
+        );
+        assert_eq!(
+            m.rect.height,
+            crate::ui::widgets::info_bar::SINGLE_LINE_HEIGHT
+        );
         assert!((m.rect.height - 36.0).abs() <= 2.0);
         assert_eq!(m.icon.center().y, m.rect.center().y);
         assert_eq!(m.text.center().y, m.rect.center().y);
@@ -1412,7 +1397,10 @@ mod native {
 
         let narrow = narrow_metrics.expect("narrow wrapped metrics");
         assert!(narrow.wrapped, "narrow banner must wrap cleanly");
-        assert_eq!(narrow.rect.height, crate::ui::widgets::info_bar::WRAPPED_HEIGHT);
+        assert_eq!(
+            narrow.rect.height,
+            crate::ui::widgets::info_bar::WRAPPED_HEIGHT
+        );
         assert_eq!(narrow.icon.center().y, narrow.rect.center().y);
         assert_eq!(narrow.close.center().y, narrow.rect.center().y);
 

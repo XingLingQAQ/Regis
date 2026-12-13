@@ -71,7 +71,10 @@ mod tests {
     fn embedded_payload_unpacks_expected_files() {
         let entries = unpack_embedded().expect("unpack embedded payload");
         let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
-        assert_eq!(names, vec!["regis.exe", "regis.com", "LICENSE", "README.md"]);
+        assert_eq!(
+            names,
+            vec!["regis.exe", "regis.com", "LICENSE", "README.md"]
+        );
         assert!(entries.iter().all(|e| !e.data.is_empty()));
     }
 }

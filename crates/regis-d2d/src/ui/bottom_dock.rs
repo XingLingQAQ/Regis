@@ -113,7 +113,11 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
             .draw_hline(bar.x, bar.right(), bar.bottom(), p.palette.div_soft);
         let checked_count = p.state.search_checked.len();
         let all_selected = checked_count == count && count > 0;
-        let toggle_label = if all_selected { "取消全选" } else { "全选" };
+        let toggle_label = if all_selected {
+            "取消全选"
+        } else {
+            "全选"
+        };
         let toggle_w = p.width(toggle_label, FontStyle::Sans(11.5))? + 16.0;
         p.label_button(
             Rect::new(bar.x + 10.0, bar.y + 5.0, toggle_w, 24.0),
@@ -201,7 +205,11 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
                     if p.state.search_key_results.contains(&i) {
                         format!("[键] {}", a.path)
                     } else {
-                        let name = if a.name.is_empty() { "(默认)" } else { &a.name };
+                        let name = if a.name.is_empty() {
+                            "(默认)"
+                        } else {
+                            &a.name
+                        };
                         format!("{name} · {}", a.path)
                     }
                 }
@@ -236,7 +244,8 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
                     3.0,
                 );
                 if checked {
-                    p.ctx.draw_icon(IconKind::Check, cb.inset(2.0), p.palette.on_ac)?;
+                    p.ctx
+                        .draw_icon(IconKind::Check, cb.inset(2.0), p.palette.on_ac)?;
                 }
                 p.hit(
                     Rect::new(row.x + 2.0, row.y, 24.0, row.height),

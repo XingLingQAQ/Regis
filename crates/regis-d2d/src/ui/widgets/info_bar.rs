@@ -94,7 +94,12 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, x: f32, y: f32, width: f32) -> Resul
         p.text(&text, metrics.text, FontStyle::Sans(13.0), p.palette.tx)?;
     }
     if let (Some(label), Some(action_rect)) = (action, metrics.action) {
-        p.button(action_rect, &label, HitTarget::InfoAction, ButtonStyle::Normal)?;
+        p.button(
+            action_rect,
+            &label,
+            HitTarget::InfoAction,
+            ButtonStyle::Normal,
+        )?;
     }
     p.icon_button(metrics.close, IconKind::Close, HitTarget::DismissInfo, true)?;
     Ok(metrics.rect.height + BOTTOM_GAP)

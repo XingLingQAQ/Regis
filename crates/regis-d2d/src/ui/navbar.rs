@@ -171,8 +171,7 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
                 // arbitrary characters. The ellipsis opens the full editable path.
                 let root = super::presentation::hive_label(p.state.path());
                 if crumbs.width >= 116.0 && !parts[0].is_empty() {
-                    let w = (p.width(root, FontStyle::Sans(12.5))? + 16.0)
-                        .min(crumbs.width - 62.0);
+                    let w = (p.width(root, FontStyle::Sans(12.5))? + 16.0).min(crumbs.width - 62.0);
                     p.label_button(
                         Rect::new(x, crumbs.y + 2.0, w, 26.0),
                         root,

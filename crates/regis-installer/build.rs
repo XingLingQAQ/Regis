@@ -83,7 +83,10 @@ fn compile_resources(out_dir: &Path) {
         .unwrap_or_else(|e| panic!("failed to invoke {}: {e}", rc_exe.display()));
     assert!(status.success(), "rc.exe failed with status {status}");
 
-    println!("cargo:rustc-link-arg-bin=regis-setup={}", res_file.display());
+    println!(
+        "cargo:rustc-link-arg-bin=regis-setup={}",
+        res_file.display()
+    );
 }
 
 fn find_rc_exe() -> Option<PathBuf> {

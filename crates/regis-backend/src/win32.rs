@@ -275,7 +275,11 @@ impl Win32Backend {
     }
     fn delete_open_tree(&self, path: &CanonicalPath) -> RegResult<()> {
         self.cancel.check()?;
-        let key = self.open_inner(path, KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS | DELETE, false)?;
+        let key = self.open_inner(
+            path,
+            KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS | DELETE,
+            false,
+        )?;
         if !is_link_handle(key.0)? {
             let names = subkeys(key.0, &self.cancel)?;
             for name in names {
@@ -345,8 +349,7 @@ fn eq_ascii_wide(units: &[u16], ascii: &str) -> bool {
 }
 
 fn ends_with_ascii_wide(units: &[u16], ascii: &str) -> bool {
-    units.len() >= ascii.len()
-        && eq_ascii_wide(&units[units.len() - ascii.len()..], ascii)
+    units.len() >= ascii.len() && eq_ascii_wide(&units[units.len() - ascii.len()..], ascii)
 }
 
 fn is_user_classes_canonical_parts(parts: &[&[u16]]) -> bool {

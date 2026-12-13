@@ -412,9 +412,19 @@ impl<'a> AppController<'a> {
                 .map(|r| RecipeCard {
                     id: r.id,
                     title: r.title,
-                    description: format!("权限：{:?} · 重启：{:?} · {} · {}", r.required_privilege, r.restart,
-                        r.operations.iter().map(|op| op.path().to_string()).collect::<std::collections::BTreeSet<_>>()
-                            .into_iter().collect::<Vec<_>>().join(", "), r.description),
+                    description: format!(
+                        "权限：{:?} · 重启：{:?} · {} · {}",
+                        r.required_privilege,
+                        r.restart,
+                        r.operations
+                            .iter()
+                            .map(|op| op.path().to_string())
+                            .collect::<std::collections::BTreeSet<_>>()
+                            .into_iter()
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        r.description
+                    ),
                 })
                 .collect(),
             environment: std::env::vars_os()
@@ -533,16 +543,25 @@ impl<'a> AppController<'a> {
         if !self.journal_unavailable {
             return Err(AppError::Operation("日志无需断尾诊断".into()));
         }
-        Ok(regis_core::journal::Journal::validated_torn_prefix(self.directory.join("journal"))?)
+        Ok(regis_core::journal::Journal::validated_torn_prefix(
+            self.directory.join("journal"),
+        )?)
     }
     pub fn data_directory(&self) -> &std::path::Path {
         &self.directory
     }
     pub fn restart_tabs(&self, state: &UiState) -> Vec<(String, regis_core::RegView)> {
-        state.tabs.iter().map(|tab| {
-            let view = self.navigation.get(&tab.id).map_or(self.backend.view, |nav| nav.view);
-            (tab.path.clone(), view)
-        }).collect()
+        state
+            .tabs
+            .iter()
+            .map(|tab| {
+                let view = self
+                    .navigation
+                    .get(&tab.id)
+                    .map_or(self.backend.view, |nav| nav.view);
+                (tab.path.clone(), view)
+            })
+            .collect()
     }
 
     pub fn original_sid(&self) -> &str {
@@ -560,7 +579,9 @@ impl<'a> AppController<'a> {
     #[cfg(windows)]
     pub(crate) fn mcp_token_for_copy(&self) -> AppResult<&str> {
         self.mcp_config.ensure_active()?;
-        self.http.as_ref().filter(|service| !service.is_finished())
+        self.http
+            .as_ref()
+            .filter(|service| !service.is_finished())
             .map(|service| service.token.as_str())
             .ok_or_else(|| AppError::Operation("HTTP 服务未启动，无法复制令牌。".into()))
     }
@@ -844,7 +865,11 @@ impl<'a> AppController<'a> {
                 self.guard(state, PendingWrite::Redo)?;
             }
             UiCommand::CancelConfirmation(id) => {
-                if self.confirmation.as_ref().is_some_and(|c| c.guard.request_id == id) {
+                if self
+                    .confirmation
+                    .as_ref()
+                    .is_some_and(|c| c.guard.request_id == id)
+                {
                     self.cancel_confirmation(state);
                 }
             }
@@ -919,13 +944,19 @@ impl<'a> AppController<'a> {
                 if recipe.required_privilege != PrivilegeLevel::Standard
                     && state.privilege_level == PrivilegeLevel::Standard
                 {
-                    return Err(AppError::Operation(format!("此配方需要 {:?} 权限。", recipe.required_privilege)));
+                    return Err(AppError::Operation(format!(
+                        "此配方需要 {:?} 权限。",
+                        recipe.required_privilege
+                    )));
                 }
                 for path in recipe.required_keys() {
                     let target = self.backend.resolve_legacy(path)?;
-                    self.backend.raw.get_key_meta(&target).map_err(|error| AppError::Operation(
-                        format!("配方前置条件未满足：{path}（{:?}）: {error}", self.backend.view)
-                    ))?;
+                    self.backend.raw.get_key_meta(&target).map_err(|error| {
+                        AppError::Operation(format!(
+                            "配方前置条件未满足：{path}（{:?}）: {error}",
+                            self.backend.view
+                        ))
+                    })?;
                 }
                 let operations = self.document_operations(&recipe.document())?;
                 self.request_operations(state, operations, CallerKind::Recipe)?;
@@ -1127,7 +1158,8 @@ impl<'a> AppController<'a> {
         }
         let shield = Shield::new();
         let risk = shield.assess_all(operations.iter().flat_map(WriteOperation::paths));
-        let confirmation_path = operations.iter()
+        let confirmation_path = operations
+            .iter()
             .flat_map(WriteOperation::paths)
             .find(|path| shield.assess(path).tier == risk.tier)
             .ok_or_else(|| AppError::Operation("No target matches the assessed risk".into()))?
@@ -1143,20 +1175,30 @@ impl<'a> AppController<'a> {
                     let record = self.writes.pipeline.history().get(*id)?;
                     if record.large_subtree || !record.loss_report.unreadable_subtrees.is_empty() {
                         lossy = true;
-                        history_losses.push(format!("撤销 #{id}：原记录涉及大子树或不可读取的内容。"));
+                        history_losses
+                            .push(format!("撤销 #{id}：原记录涉及大子树或不可读取的内容。"));
                     }
-                    if !record.loss_report.acl.is_empty() || !record.loss_report.last_write_time.is_empty() {
+                    if !record.loss_report.acl.is_empty()
+                        || !record.loss_report.last_write_time.is_empty()
+                    {
                         history_losses.push(format!("撤销 #{id}：权限或时间戳可能无法完整还原。"));
                     }
                     let op = &record.operation;
                     let mut change = background::snapshot_change(&record.after, op);
-                    if matches!(op, WriteOperation::SetValue { .. } | WriteOperation::DeleteValue { .. }) {
+                    if matches!(
+                        op,
+                        WriteOperation::SetValue { .. } | WriteOperation::DeleteValue { .. }
+                    ) {
                         change.after = background::snapshot_change(&record.before, op).before;
                     } else {
                         let summary = |image: &regis_core::tx::CapturedState| {
                             let first = image.keys.first()?;
-                            Some(format!("{} · {} 个键 / {} 个值", first.path, image.keys.len(),
-                                image.keys.iter().map(|k| k.values.len()).sum::<usize>()))
+                            Some(format!(
+                                "{} · {} 个键 / {} 个值",
+                                first.path,
+                                image.keys.len(),
+                                image.keys.iter().map(|k| k.values.len()).sum::<usize>()
+                            ))
                         };
                         change.before = summary(&record.after);
                         change.after = summary(&record.before);
@@ -1172,7 +1214,10 @@ impl<'a> AppController<'a> {
                 crate::import::preflight(&before, operations)?;
                 Self::preview_steps(&before, operations)?
             }
-            _ => operations.iter().map(|op| background::snapshot_change(&before, op)).collect(),
+            _ => operations
+                .iter()
+                .map(|op| background::snapshot_change(&before, op))
+                .collect(),
         };
         let capabilities = regis_core::RegBackend::restore_capabilities(self.router.as_ref());
         state.open_modal(ActiveModal::DangerGuard);
@@ -1349,16 +1394,25 @@ impl<'a> AppController<'a> {
             self.cancel_confirmation(state);
             return Err(error);
         }
-        self.confirmation.as_mut().expect("snapshot request remains active").snapshot_pending = false;
-        self.toast(state, "已另存并校验 JSON 快照（非系统 hive）。".into(), true);
-        self.confirm_danger(state,id)
+        self.confirmation
+            .as_mut()
+            .expect("snapshot request remains active")
+            .snapshot_pending = false;
+        self.toast(
+            state,
+            "已另存并校验 JSON 快照（非系统 hive）。".into(),
+            true,
+        );
+        self.confirm_danger(state, id)
     }
 
     pub fn cancel_confirmation(&mut self, state: &mut UiState) {
         if let Some(confirmation) = self.confirmation.take() {
-            if state.danger_guard.as_ref().is_some_and(|guard| {
-                guard.request_id == confirmation.guard.request_id
-            }) {
+            if state
+                .danger_guard
+                .as_ref()
+                .is_some_and(|guard| guard.request_id == confirmation.guard.request_id)
+            {
                 state.close_overlays();
             }
             if let Some(submission) = confirmation.submission {
@@ -1372,15 +1426,25 @@ impl<'a> AppController<'a> {
         id: u64,
         allow_loss: bool,
     ) -> AppResult<()> {
-        let submission = self.confirmation.as_ref()
+        let submission = self
+            .confirmation
+            .as_ref()
             .filter(|c| c.guard.request_id == id && c.accepted)
             .and_then(|c| c.submission.clone());
         let result = self.complete_confirmation(state, id, allow_loss);
         if let Some(submission) = submission {
-            if result.is_err() && self.confirmation.as_ref().is_some_and(|c| c.guard.request_id == id) {
+            if result.is_err()
+                && self
+                    .confirmation
+                    .as_ref()
+                    .is_some_and(|c| c.guard.request_id == id)
+            {
                 self.cancel_confirmation(state);
             }
-            submission.finish(state, result.as_ref().map(|_| ()).map_err(|e| Some(e.to_string())));
+            submission.finish(
+                state,
+                result.as_ref().map(|_| ()).map_err(|e| Some(e.to_string())),
+            );
         }
         result
     }
@@ -1413,62 +1477,88 @@ impl<'a> AppController<'a> {
             .take()
             .ok_or_else(|| RegError::ConfirmationRequired("Confirmation expired".into()))?;
         state.close_overlays();
-        let prior = self.writes.pipeline.history().records().map(|r| r.id)
+        let prior = self
+            .writes
+            .pipeline
+            .history()
+            .records()
+            .map(|r| r.id)
             .collect::<std::collections::BTreeSet<_>>();
         let result = (|| -> AppResult<()> {
-        match confirmation.pending {
-            PendingWrite::RenameValue(operations) => {
-                let mut baseline = confirmation.before;
-                for operation in *operations {
-                    let id = self.writes.execute_if_unchanged(
-                        operation,
-                        CallerKind::Gui,
-                        allow_loss,
-                        &baseline,
-                    )?;
-                    baseline = self.writes.pipeline.history().get(id)?.after.clone();
+            match confirmation.pending {
+                PendingWrite::RenameValue(operations) => {
+                    let mut baseline = confirmation.before;
+                    for operation in *operations {
+                        let id = self.writes.execute_if_unchanged(
+                            operation,
+                            CallerKind::Gui,
+                            allow_loss,
+                            &baseline,
+                        )?;
+                        baseline = self.writes.pipeline.history().get(id)?.after.clone();
+                    }
+                    state.release_value_focus();
+                    state.inspector_draft = None;
+                    state.selected_value = None;
                 }
-                state.release_value_focus();
-                state.inspector_draft = None;
-                state.selected_value = None;
-            }
-            PendingWrite::Operations(operations, caller) => {
-                let mut baseline = confirmation.before;
-                let mut committed_ids = Vec::with_capacity(operations.len());
-                for operation in operations {
-                    let expected = crate::import::scope(&baseline, &operation)?;
-                    let id = self.apply_confirmed_operation(state, operation.clone(), caller, allow_loss, &expected)?;
-                    committed_ids.push(id);
-                    crate::import::advance(&mut baseline, &self.writes.pipeline.history().get(id)?.after)?;
-                    crate::import::refresh_parent_times(&mut baseline, self.router.as_ref(), &operation)?;
+                PendingWrite::Operations(operations, caller) => {
+                    let mut baseline = confirmation.before;
+                    let mut committed_ids = Vec::with_capacity(operations.len());
+                    for operation in operations {
+                        let expected = crate::import::scope(&baseline, &operation)?;
+                        let id = self.apply_confirmed_operation(
+                            state,
+                            operation.clone(),
+                            caller,
+                            allow_loss,
+                            &expected,
+                        )?;
+                        committed_ids.push(id);
+                        crate::import::advance(
+                            &mut baseline,
+                            &self.writes.pipeline.history().get(id)?.after,
+                        )?;
+                        crate::import::refresh_parent_times(
+                            &mut baseline,
+                            self.router.as_ref(),
+                            &operation,
+                        )?;
+                    }
+                    self.writes.record_undo_batch(committed_ids);
+                    self.persist_undo_batches();
                 }
-                self.writes.record_undo_batch(committed_ids);
-                self.persist_undo_batches();
-            }
-            PendingWrite::Undo(ids) => {
-                let count = ids.len();
-                for id in ids {
-                    self.writes.undo(id, allow_loss)?;
+                PendingWrite::Undo(ids) => {
+                    let count = ids.len();
+                    for id in ids {
+                        self.writes.undo(id, allow_loss)?;
+                    }
+                    if count > 1 {
+                        self.writes.redo_batches.push(count);
+                    }
+                    self.writes.prune_undo_batches();
+                    self.persist_undo_batches();
                 }
-                if count > 1 {
-                    self.writes.redo_batches.push(count);
+                PendingWrite::Redo => {
+                    self.writes.redo_batch(allow_loss)?;
+                    self.persist_undo_batches();
                 }
-                self.writes.prune_undo_batches();
-                self.persist_undo_batches();
+                PendingWrite::OverlayCommit => {
+                    self.commit_rehearsal_with_loss(state, true, allow_loss)?
+                }
             }
-            PendingWrite::Redo => {
-                self.writes.redo_batch(allow_loss)?;
-                self.persist_undo_batches();
-            }
-            PendingWrite::OverlayCommit => {
-                self.commit_rehearsal_with_loss(state, true, allow_loss)?
-            }
-        }
-        Ok(())
+            Ok(())
         })();
-        let committed = self.writes.pipeline.history().records()
-            .map(|r| r.id).collect::<std::collections::BTreeSet<_>>();
-        let changed = committed.symmetric_difference(&prior).copied().collect::<Vec<_>>();
+        let committed = self
+            .writes
+            .pipeline
+            .history()
+            .records()
+            .map(|r| r.id)
+            .collect::<std::collections::BTreeSet<_>>();
+        let changed = committed
+            .symmetric_difference(&prior)
+            .copied()
+            .collect::<Vec<_>>();
         let recorded = self.observe_recording();
         self.sync_history(state);
         self.sync_search_results_after_write(state);
@@ -1525,7 +1615,9 @@ impl<'a> AppController<'a> {
         } else {
             None
         };
-        let id = self.writes.execute_if_unchanged(operation, caller, allow_loss, before)?;
+        let id = self
+            .writes
+            .execute_if_unchanged(operation, caller, allow_loss, before)?;
         if let Some(value) = edited {
             let mut draft = InspectorDraft::new(
                 state.tabs[state.active_tab].path.clone(),

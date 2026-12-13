@@ -118,7 +118,13 @@ impl UiState {
                 if has_file_jump || has_clsid_jump || has_reg_jump {
                     entries.push(Separator);
                     if has_file_jump {
-                        entries.push(item("在资源管理器中定位文件", A::LocateFile, "", true, false));
+                        entries.push(item(
+                            "在资源管理器中定位文件",
+                            A::LocateFile,
+                            "",
+                            true,
+                            false,
+                        ));
                     }
                     if has_clsid_jump {
                         entries.push(item("跳转到 CLSID 键", A::JumpClsid, "", true, false));
@@ -385,9 +391,15 @@ impl UiState {
         use UiCommand as C;
         let previous_focus = self.text_focus;
         let mut out = Vec::new();
-        if matches!(target, H::ClearSearch | H::SearchCase | H::SearchMatch(_)
-            | H::SearchRange | H::SearchType | H::SearchModified)
-        {
+        if matches!(
+            target,
+            H::ClearSearch
+                | H::SearchCase
+                | H::SearchMatch(_)
+                | H::SearchRange
+                | H::SearchType
+                | H::SearchModified
+        ) {
             if self.search_state == LoadState::Loading {
                 out.push(C::StopSearch);
             }
@@ -949,7 +961,10 @@ impl UiState {
                     DockTab::Search => self.search_navigation(i),
                     DockTab::McpAudit => C::Navigate(self.audit_logs[i].path.clone()),
                     DockTab::Watch => C::NavigateResult {
-                        target: self.watch_events.get(i).and_then(|event| event.target.clone()),
+                        target: self
+                            .watch_events
+                            .get(i)
+                            .and_then(|event| event.target.clone()),
                         new_tab: false,
                     },
                 });
@@ -996,7 +1011,9 @@ impl UiState {
                 self.dock_scroll = 0.0;
             }
             H::SearchResult(i) => {
-                if i >= self.search_results.len() { return out; }
+                if i >= self.search_results.len() {
+                    return out;
+                }
                 out.push(self.search_navigation(i));
                 if self.search_active {
                     self.search_selected = Some(i);
@@ -1506,22 +1523,20 @@ impl UiState {
                     self.form_error = Some("初始值名称不能包含 NUL 字符。".into());
                     return;
                 }
-                let initial_value = if !self.new_value_data.is_empty()
-                    || !self.new_value_name.is_empty()
-                {
-                    match parse_new_value_data(self.new_type, &self.new_value_data) {
-                        Ok(data) => Some(regis_core::RegValue::new(
-                            self.new_value_name.clone(),
-                            data,
-                        )),
-                        Err(error) => {
-                            self.form_error = Some(error);
-                            return;
+                let initial_value =
+                    if !self.new_value_data.is_empty() || !self.new_value_name.is_empty() {
+                        match parse_new_value_data(self.new_type, &self.new_value_data) {
+                            Ok(data) => {
+                                Some(regis_core::RegValue::new(self.new_value_name.clone(), data))
+                            }
+                            Err(error) => {
+                                self.form_error = Some(error);
+                                return;
+                            }
                         }
-                    }
-                } else {
-                    None
-                };
+                    } else {
+                        None
+                    };
                 UiCommand::CreateKey {
                     path,
                     name,
@@ -1583,7 +1598,9 @@ impl UiState {
         });
     }
     fn context_action(&mut self, action: ContextAction, out: &mut Vec<UiCommand>) {
-        let Some(menu) = self.context_menu.take() else { return };
+        let Some(menu) = self.context_menu.take() else {
+            return;
+        };
         if let ContextMenuKind::ValueRow { path, index } = &menu.kind
             && (path != self.path()
                 || self.sidebar_mode == SidebarMode::ByApp
@@ -1712,7 +1729,9 @@ impl UiState {
                             DraftEditor::Multi(_) => None,
                         };
                         if let Some(field) = field {
-                            out.extend(self.activate(HitTarget::Focus(TextFocus::Inspector(field))));
+                            out.extend(
+                                self.activate(HitTarget::Focus(TextFocus::Inspector(field))),
+                            );
                         }
                     }
                 }
@@ -1961,9 +1980,8 @@ pub(crate) fn parse_new_value_data(
                 .strip_prefix("0x")
                 .or_else(|| trimmed.strip_prefix("0X"))
             {
-                u32::from_str_radix(hex, 16).map_err(|_| {
-                    "无效的 32 位十六进制整数（范围 0x0–0xFFFFFFFF）。".to_owned()
-                })?
+                u32::from_str_radix(hex, 16)
+                    .map_err(|_| "无效的 32 位十六进制整数（范围 0x0–0xFFFFFFFF）。".to_owned())?
             } else {
                 trimmed.parse::<u32>().map_err(|_| {
                     "无效的 32 位整数；请输入十进制数或 0x 开头的十六进制数。".to_owned()
@@ -1983,8 +2001,7 @@ pub(crate) fn parse_new_value_data(
                 .strip_prefix("0x")
                 .or_else(|| trimmed.strip_prefix("0X"))
             {
-                u64::from_str_radix(hex, 16)
-                    .map_err(|_| "无效的 64 位十六进制整数。".to_owned())?
+                u64::from_str_radix(hex, 16).map_err(|_| "无效的 64 位十六进制整数。".to_owned())?
             } else {
                 trimmed.parse::<u64>().map_err(|_| {
                     "无效的 64 位整数；请输入十进制数或 0x 开头的十六进制数。".to_owned()

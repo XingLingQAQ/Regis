@@ -1386,7 +1386,12 @@ impl DrawCtx<'_> {
             .checked_mul(height as usize)
             .and_then(|n| n.checked_mul(4))
             .unwrap_or(0);
-        if width == 0 || height == 0 || bgra.len() != expected || rect.width <= 0.0 || rect.height <= 0.0 {
+        if width == 0
+            || height == 0
+            || bgra.len() != expected
+            || rect.width <= 0.0
+            || rect.height <= 0.0
+        {
             return Ok(());
         }
         let bitmap = {
@@ -1434,7 +1439,10 @@ impl DrawCtx<'_> {
             extendModeY: D2D1_EXTEND_MODE_CLAMP,
             interpolationMode: D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
         };
-        let brush = unsafe { self.target.CreateBitmapBrush(&bitmap, Some(&brush_props), None)? };
+        let brush = unsafe {
+            self.target
+                .CreateBitmapBrush(&bitmap, Some(&brush_props), None)?
+        };
         let transform = windows_numerics::Matrix3x2 {
             M11: scale,
             M22: scale,

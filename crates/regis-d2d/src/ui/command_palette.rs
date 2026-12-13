@@ -285,11 +285,41 @@ impl UiState {
 
     fn palette_status(&self, index: usize) -> Option<(&'static str, bool)> {
         match (COMMANDS[index].target)(self) {
-            HitTarget::ReadOnly => Some((if self.read_only_lock { "已锁定" } else { "可写" }, self.read_only_lock)),
-            HitTarget::Pro => Some((if self.pro_mode { "已开启" } else { "已关闭" }, self.pro_mode)),
-            HitTarget::Rehearsal => Some((if self.rehearsing { "演练中" } else { "已关闭" }, self.rehearsing)),
-            HitTarget::Record => Some((if self.recording { "录制中" } else { "已关闭" }, self.recording)),
-            HitTarget::ToggleLeft => Some((if self.left_open { "显示" } else { "隐藏" }, self.left_open)),
+            HitTarget::ReadOnly => Some((
+                if self.read_only_lock {
+                    "已锁定"
+                } else {
+                    "可写"
+                },
+                self.read_only_lock,
+            )),
+            HitTarget::Pro => Some((
+                if self.pro_mode {
+                    "已开启"
+                } else {
+                    "已关闭"
+                },
+                self.pro_mode,
+            )),
+            HitTarget::Rehearsal => Some((
+                if self.rehearsing {
+                    "演练中"
+                } else {
+                    "已关闭"
+                },
+                self.rehearsing,
+            )),
+            HitTarget::Record => Some((
+                if self.recording {
+                    "录制中"
+                } else {
+                    "已关闭"
+                },
+                self.recording,
+            )),
+            HitTarget::ToggleLeft => {
+                Some((if self.left_open { "显示" } else { "隐藏" }, self.left_open))
+            }
             HitTarget::Theme => Some((
                 match self.theme_mode {
                     ThemeMode::Dark => "深色",
@@ -298,7 +328,9 @@ impl UiState {
                 },
                 self.theme_mode == ThemeMode::Dark,
             )),
-            HitTarget::MirrorWow64 => Some((if self.view_32 { "32 位" } else { "64 位" }, self.view_32)),
+            HitTarget::MirrorWow64 => {
+                Some((if self.view_32 { "32 位" } else { "64 位" }, self.view_32))
+            }
             HitTarget::SidebarMode(_) => Some((
                 if self.sidebar_mode == SidebarMode::ByApp {
                     "按应用"

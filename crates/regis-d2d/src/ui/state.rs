@@ -190,9 +190,17 @@ impl ValueState {
             }
             RegValueData::Dword(n) | RegValueData::DwordBigEndian(n) => n.to_string(),
             RegValueData::Qword(n) => n.to_string(),
-            RegValueData::MultiSz(lines) => lines.iter().map(|line| decode(line))
-                .collect::<Vec<_>>().join("\r\n"),
-            data => data.to_raw().iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" "),
+            RegValueData::MultiSz(lines) => lines
+                .iter()
+                .map(|line| decode(line))
+                .collect::<Vec<_>>()
+                .join("\r\n"),
+            data => data
+                .to_raw()
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect::<Vec<_>>()
+                .join(" "),
         }
     }
     pub fn name(&self) -> &str {
@@ -481,7 +489,9 @@ pub struct AppIconBitmap {
 
 impl AppIconBitmap {
     pub fn from_bgra(width: u32, height: u32, bgra: std::sync::Arc<[u8]>) -> Option<Self> {
-        let expected = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+        let expected = (width as usize)
+            .checked_mul(height as usize)?
+            .checked_mul(4)?;
         (width > 0 && height > 0 && bgra.len() == expected).then_some(Self {
             width,
             height,
@@ -490,7 +500,9 @@ impl AppIconBitmap {
     }
 
     pub fn from_rgba(width: u32, height: u32, rgba: &[u8]) -> Option<Self> {
-        let expected = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+        let expected = (width as usize)
+            .checked_mul(height as usize)?
+            .checked_mul(4)?;
         if width == 0 || height == 0 || rgba.len() != expected {
             return None;
         }
@@ -1341,7 +1353,6 @@ pub struct UiState {
     pub text_can_redo: bool,
 }
 
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PreviewChange {
     pub target: Option<ResultTarget>,
@@ -1619,7 +1630,9 @@ impl UiState {
                 .insert(existing.id, self.motion.frame.elapsed);
             return;
         }
-        self.motion.toast_started.insert(id, self.motion.frame.elapsed);
+        self.motion
+            .toast_started
+            .insert(id, self.motion.frame.elapsed);
         self.toasts.push(Toast { id, message, undo });
     }
     pub fn release_value_focus(&mut self) {

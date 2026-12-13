@@ -39,7 +39,10 @@ pub fn parse_registry_path_jump(text: &str) -> Option<RegPath> {
         return Some(path);
     }
     let captures = REG_PATH_PREFIX.captures(text)?;
-    let raw = captures.get(1)?.as_str().trim_end_matches(['\\', ';', ',', '.', ')']);
+    let raw = captures
+        .get(1)?
+        .as_str()
+        .trim_end_matches(['\\', ';', ',', '.', ')']);
     let path = RegPath::parse(raw).ok()?;
     (!path.subkey().is_empty()).then_some(path)
 }
@@ -826,9 +829,7 @@ mod tests {
     #[test]
     fn unique_copy_name_appends_chinese_copy_suffixes() {
         let mut taken = vec!["Alpha".to_owned(), "Alpha - 副本".to_owned()];
-        let next = unique_copy_name("Alpha", |c| {
-            taken.iter().any(|t| t.eq_ignore_ascii_case(c))
-        });
+        let next = unique_copy_name("Alpha", |c| taken.iter().any(|t| t.eq_ignore_ascii_case(c)));
         assert_eq!(next, "Alpha - 副本 (2)");
         taken.push(next);
         assert_eq!(

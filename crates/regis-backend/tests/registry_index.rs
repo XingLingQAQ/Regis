@@ -902,7 +902,10 @@ fn indexer_emits_discovered_apps_early_skips_com_trees_and_advances_progress_smo
             backend
                 .set_value(
                     &p,
-                    &value("", RegValueData::string(r"C:\Program Files\Acme Studio\acme.exe")),
+                    &value(
+                        "",
+                        RegValueData::string(r"C:\Program Files\Acme Studio\acme.exe"),
+                    ),
                 )
                 .unwrap();
         }

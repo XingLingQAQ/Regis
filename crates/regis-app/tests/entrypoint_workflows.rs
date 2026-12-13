@@ -650,7 +650,9 @@ mod recovery {
 #[test]
 fn bookmarks_persist_across_restart_and_allow_delete() {
     let f = Fixture::new();
-    let child = path().join(&"BmChild".encode_utf16().collect::<Vec<_>>()).unwrap();
+    let child = path()
+        .join(&"BmChild".encode_utf16().collect::<Vec<_>>())
+        .unwrap();
     f.memory.create_key(&child).unwrap();
     {
         let (mut app, mut state) = f.controller();
@@ -673,13 +675,18 @@ fn bookmarks_persist_across_restart_and_allow_delete() {
 
     let (_app3, state3) = f.controller();
     assert_eq!(state3.bookmarks.len(), 1);
-    assert_eq!(state3.bookmarks[0].path, r"HKEY_CURRENT_USER\Software\Fixture");
+    assert_eq!(
+        state3.bookmarks[0].path,
+        r"HKEY_CURRENT_USER\Software\Fixture"
+    );
 }
 
 #[test]
 fn session_tabs_and_views_persist_across_normal_restart() {
     let f = Fixture::new();
-    let second = path().join(&"TabTwo".encode_utf16().collect::<Vec<_>>()).unwrap();
+    let second = path()
+        .join(&"TabTwo".encode_utf16().collect::<Vec<_>>())
+        .unwrap();
     f.memory.create_key(&second).unwrap();
     let expected_tabs;
     let expected_active;

@@ -10,16 +10,28 @@ use regis_app::{
     gui::RegisAppHost,
 };
 use regis_backend::MemoryBackend;
-use regis_core::{CanonicalPath, CanonicalRoot, RegBackend, RegPath, RegReadBackend, RegValueData, RegView, tx::RawValue};
+use regis_core::{
+    CanonicalPath, CanonicalRoot, RegBackend, RegPath, RegReadBackend, RegValueData, RegView,
+    tx::RawValue,
+};
 use regis_d2d::{
-    D2dResources, RenderSurface, Size, ui::*,
+    D2dResources, RenderSurface, Size,
+    ui::*,
     window::{InputEvent, Modifiers, MouseButton, WindowHandler},
 };
-use std::{sync::Arc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 
 fn key(host: &mut RegisAppHost<'_>, key: u32, control: bool) {
     host.on_event(InputEvent::KeyDown {
-        key, repeat: false, modifiers: Modifiers { control, ..Default::default() },
+        key,
+        repeat: false,
+        modifiers: Modifiers {
+            control,
+            ..Default::default()
+        },
     });
 }
 fn action(host: &mut RegisAppHost<'_>, target: HitTarget) {
@@ -29,16 +41,28 @@ fn action(host: &mut RegisAppHost<'_>, target: HitTarget) {
 fn confirm(host: &mut RegisAppHost<'_>) {
     assert_eq!(host.view.state.active_modal, Some(ActiveModal::DangerGuard));
     assert!(!host.view.state.confirmation_changes.is_empty());
-    assert_eq!(host.view.state.keyboard_focus, Some(HitTarget::CloseOverlay));
+    assert_eq!(
+        host.view.state.keyboard_focus,
+        Some(HitTarget::CloseOverlay)
+    );
     action(host, HitTarget::ConfirmDanger);
     assert!(host.view.state.active_modal.is_none());
 }
 
 #[test]
 fn live_gui_memory_host_roundtrip() {
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let id = format!("{:08x}-{:04x}-4{:03x}-8{:03x}-{:012x}", std::process::id(),
-        (nonce >> 48) & 0xffff, (nonce >> 36) & 0xfff, (nonce >> 24) & 0xfff, nonce & 0xffffffffffff);
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let id = format!(
+        "{:08x}-{:04x}-4{:03x}-8{:03x}-{:012x}",
+        std::process::id(),
+        (nonce >> 48) & 0xffff,
+        (nonce >> 36) & 0xfff,
+        (nonce >> 24) & 0xfff,
+        nonce & 0xffffffffffff
+    );
     let isolated = std::env::temp_dir().join(format!("regis-gui-{id}"));
     std::fs::create_dir(&isolated).unwrap();
     {
@@ -78,37 +102,68 @@ fn live_gui_memory_host_roundtrip() {
         let resources = D2dResources::new().unwrap();
         let mut surface = RenderSurface::offscreen(&resources, 1440, 900, 96.0).unwrap();
         let mut paint = |host: &mut RegisAppHost<'_>| {
-            surface.draw(|ctx| {
-                host.paint(ctx, Size::new(1440., 900.));
-                Ok(())
-            }).unwrap();
+            surface
+                .draw(|ctx| {
+                    host.paint(ctx, Size::new(1440., 900.));
+                    Ok(())
+                })
+                .unwrap();
         };
         assert!(host.view.state.read_only_lock);
         assert!(host.view.state.path().ends_with("中文 测试"));
         assert_eq!(host.view.state.current_values.len(), 1);
         paint(&mut host);
-        let position = host.view.hit_map().regions().iter()
-            .find(|h| h.target == HitTarget::Value(0)).expect("visible value row").rect.center();
-        host.on_event(InputEvent::MouseDown { position, button: MouseButton::Left, modifiers: Modifiers::default() });
-        host.on_event(InputEvent::MouseUp { position, button: MouseButton::Left, modifiers: Modifiers::default() });
+        let position = host
+            .view
+            .hit_map()
+            .regions()
+            .iter()
+            .find(|h| h.target == HitTarget::Value(0))
+            .expect("visible value row")
+            .rect
+            .center();
+        host.on_event(InputEvent::MouseDown {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+        });
+        host.on_event(InputEvent::MouseUp {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+        });
         assert_eq!(host.view.state.selected_value, Some(0));
-        assert_eq!(backend.list_values(&path).unwrap(), std::slice::from_ref(&original));
+        assert_eq!(
+            backend.list_values(&path).unwrap(),
+            std::slice::from_ref(&original)
+        );
 
         // Toggle only the isolated controller lock. No system action or elevation.
         action(&mut host, HitTarget::ReadOnly);
         assert!(!host.view.state.read_only_lock);
-        action(&mut host, HitTarget::Focus(TextFocus::Inspector(InspectorField::Hex)));
+        action(
+            &mut host,
+            HitTarget::Focus(TextFocus::Inspector(InspectorField::Hex)),
+        );
         key(&mut host, b'A' as u32, true);
-        for c in "0x2A".chars() { host.on_event(InputEvent::Char(c)); }
+        for c in "0x2A".chars() {
+            host.on_event(InputEvent::Char(c));
+        }
         key(&mut host, 13, true);
-        assert_eq!(backend.list_values(&path).unwrap(), std::slice::from_ref(&original));
+        assert_eq!(
+            backend.list_values(&path).unwrap(),
+            std::slice::from_ref(&original)
+        );
         paint(&mut host);
         key(&mut host, 27, false);
         assert!(host.view.state.active_modal.is_none());
         assert!(!host.view.state.inspector_draft.as_ref().unwrap().submitting);
         action(&mut host, HitTarget::ApplyEdit);
         confirm(&mut host);
-        assert_eq!(backend.read_value(&path, &original.name).unwrap().data, RegValueData::Dword(42));
+        assert_eq!(
+            backend.read_value(&path, &original.name).unwrap().data,
+            RegValueData::Dword(42)
+        );
 
         action(&mut host, HitTarget::Export);
         let deadline = Instant::now() + Duration::from_secs(8);
@@ -121,16 +176,26 @@ fn live_gui_memory_host_roundtrip() {
         paint(&mut host);
         // Keep the dialog boundary in memory. Never invoke a file picker, shell,
         // clipboard or registry handler. Use the same parser as the host.
-        let bytes: Vec<u8> = std::iter::once(0xfeffu16).chain(preview.trim_start_matches('\u{feff}').encode_utf16())
-            .flat_map(u16::to_le_bytes).collect();
+        let bytes: Vec<u8> = std::iter::once(0xfeffu16)
+            .chain(preview.trim_start_matches('\u{feff}').encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
         let document = regis_app::reg_file::parse(&bytes).unwrap();
         action(&mut host, HitTarget::CloseOverlay);
         action(&mut host, HitTarget::Undo);
         confirm(&mut host);
-        assert_eq!(backend.list_values(&path).unwrap(), std::slice::from_ref(&original));
-        host.controller.import_document(&mut host.view.state, &document).unwrap();
+        assert_eq!(
+            backend.list_values(&path).unwrap(),
+            std::slice::from_ref(&original)
+        );
+        host.controller
+            .import_document(&mut host.view.state, &document)
+            .unwrap();
         confirm(&mut host);
-        assert_eq!(backend.read_value(&path, &original.name).unwrap().data, RegValueData::Dword(42));
+        assert_eq!(
+            backend.read_value(&path, &original.name).unwrap().data,
+            RegValueData::Dword(42)
+        );
         assert!(!host.on_event(InputEvent::Close));
     }
     assert!(!isolated.exists());

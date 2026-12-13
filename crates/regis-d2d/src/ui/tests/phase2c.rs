@@ -877,9 +877,15 @@ fn multiline_create_form_keeps_final_field_visible_and_moves_by_unicode_line() -
     plain(&mut view, 0x23);
     assert_eq!(view.state.text_selection.caret, "中文🚀\n甲乙".len());
     plain(&mut view, 0x28);
-    assert_eq!(view.state.text_selection.caret, view.state.new_value_data.len());
+    assert_eq!(
+        view.state.text_selection.caret,
+        view.state.new_value_data.len()
+    );
     key(&mut view, b'K' as u32, CTRL);
-    assert_eq!(view.state.active_modal, Some(ActiveModal::NewItem(NewItemKind::Key)));
+    assert_eq!(
+        view.state.active_modal,
+        Some(ActiveModal::NewItem(NewItemKind::Key))
+    );
     assert!(view.drain_commands().is_empty());
     Ok(())
 }
@@ -891,9 +897,14 @@ fn active_long_tab_and_add_button_fit_after_switching_both_ways() -> Result<()> 
     let mut surface = RenderSurface::offscreen(&resources, 960, 600, 96.0)?;
     let mut view = RegisView::new(sample::workspace());
     resize(&mut view, 960.0);
-    view.state.tabs = (0..10).map(|i| {
-        TabState::new(i, format!(r"HKCU\Software\层级{i}\公司\应用程序\非常长的同名末级标题及更多内容"))
-    }).collect();
+    view.state.tabs = (0..10)
+        .map(|i| {
+            TabState::new(
+                i,
+                format!(r"HKCU\Software\层级{i}\公司\应用程序\非常长的同名末级标题及更多内容"),
+            )
+        })
+        .collect();
     for index in [0, 9, 8, 1, 0] {
         view.update_state(|s| s.active_tab = index);
         paint(&mut view, &mut surface, size)?;
@@ -915,12 +926,18 @@ fn diagnostic_end_and_home_follow_items_beyond_the_initial_viewport() -> Result<
     let mut surface = RenderSurface::offscreen(&resources, 960, 600, 96.0)?;
     let mut view = RegisView::new(sample::workspace());
     resize(&mut view, 960.0);
-    view.state.open_modal(ActiveModal::Toolbox(ToolboxTab::Linter));
+    view.state
+        .open_modal(ActiveModal::Toolbox(ToolboxTab::Linter));
     view.state.linter_slot.state = LoadState::Ready;
-    view.state.linter_slot.results = (0..30).map(|i| ToolResult {
-        path: format!(r"HKCU\示例\{i}"), target: None, title: "示例".into(),
-        detail: "测试".into(), bytes: 0,
-    }).collect();
+    view.state.linter_slot.results = (0..30)
+        .map(|i| ToolResult {
+            path: format!(r"HKCU\示例\{i}"),
+            target: None,
+            title: "示例".into(),
+            detail: "测试".into(),
+            bytes: 0,
+        })
+        .collect();
     paint(&mut view, &mut surface, size)?;
     for (direction, item) in [(0x23, 29), (0x26, 28), (0x24, 0)] {
         plain(&mut view, direction);
@@ -938,13 +955,18 @@ fn replacement_rows_invalidate_menu_and_hidden_workspace_rejects_shortcuts() {
     view.state.read_only_lock = false;
     view.state.context_menu = Some(ContextMenu::new(
         Point::new(40.0, 40.0),
-        ContextMenuKind::ValueRow { path: view.state.path().into(), index: 0 },
+        ContextMenuKind::ValueRow {
+            path: view.state.path().into(),
+            index: 0,
+        },
     ));
     view.update_state(|s| s.current_values.swap(0, 1));
     assert!(view.state.context_menu.is_none());
     view.activate(HitTarget::Context(ContextAction::Delete));
     view.state.sidebar_mode = SidebarMode::ByApp;
-    for code in [0x2E, 0x71, 13] { plain(&mut view, code); }
+    for code in [0x2E, 0x71, 13] {
+        plain(&mut view, code);
+    }
     assert!(view.state.active_modal.is_none());
     assert!(view.drain_commands().is_empty());
 }
@@ -956,7 +978,11 @@ fn copied_unicode_text_preserves_the_full_value_and_no_terminator() {
     let value = ValueState::new(RegValue::new("内容", RegValueData::Sz(units)));
     assert_eq!(value.copy_data(), text);
     assert_eq!(
-        ValueState::new(RegValue::new("二进制", RegValueData::Binary(vec![1, 255, 0]))).copy_data(),
+        ValueState::new(RegValue::new(
+            "二进制",
+            RegValueData::Binary(vec![1, 255, 0])
+        ))
+        .copy_data(),
         "01 FF 00"
     );
 }
@@ -1020,10 +1046,15 @@ fn phase2c_screenshots() -> Result<()> {
 // Exercise the production D2D renderer, hit map and keyboard routing with only
 // synthetic state. No desktop color, registry or clipboard changes are needed.
 fn painted_scroll(view: &RegisView, area: ScrollArea) -> (crate::Rect, f32) {
-    view.hit_map().regions().iter().rev().find_map(|h| match h.target {
-        HitTarget::Scroll(s) if s.area == area => Some((h.rect, s.max_offset)),
-        _ => None,
-    }).expect("scroll area missing from painted hit map")
+    view.hit_map()
+        .regions()
+        .iter()
+        .rev()
+        .find_map(|h| match h.target {
+            HitTarget::Scroll(s) if s.area == area => Some((h.rect, s.max_offset)),
+            _ => None,
+        })
+        .expect("scroll area missing from painted hit map")
 }
 
 fn contrast_view() -> RegisView {
@@ -1032,7 +1063,11 @@ fn contrast_view() -> RegisView {
     state.theme_mode = ThemeMode::HighContrast;
     let black = Color::from_hex(0);
     state.palette = ThemePalette {
-        sel: black, sel_h: black, ac: black, tx: black, tx2: black,
+        sel: black,
+        sel_h: black,
+        ac: black,
+        tx: black,
+        tx2: black,
         on_ac: Color::from_hex(0xffffff),
         ..ThemePalette::LIGHT
     };
@@ -1095,8 +1130,14 @@ fn targeted_hc_search_preserves_name_icon_leaf_and_independent_preview() -> Resu
     let size = Size::new(960.0, 600.0);
     paint(&mut view, &mut surface, size)?;
     let r = rect(&view, HitTarget::SearchResult(0));
-    assert_light_ink(&surface, crate::Rect::new(r.x + 10.0, r.center().y - 7.0, 15.0, 14.0))?;
-    assert_light_ink(&surface, crate::Rect::new(r.x + 36.0, r.y + 5.0, 80.0, 14.0))?;
+    assert_light_ink(
+        &surface,
+        crate::Rect::new(r.x + 10.0, r.center().y - 7.0, 15.0, 14.0),
+    )?;
+    assert_light_ink(
+        &surface,
+        crate::Rect::new(r.x + 36.0, r.y + 5.0, 80.0, 14.0),
+    )?;
     let left = crate::Rect::new(r.x + 36.0, r.y + 24.0, 100.0, 16.0);
     let right = crate::Rect::new(r.center().x, r.y + 24.0, r.width / 2.0 - 90.0, 16.0);
     let leaf = green_band(&surface, left)?;
@@ -1165,8 +1206,14 @@ fn targeted_search_scroll_keeps_caret_and_clear_hit_separate() -> Result<()> {
 
 #[test]
 fn targeted_sidebar_empty_copy_and_case_insensitive_bookmark() -> Result<()> {
-    assert_eq!(sidebar::tree_empty_message(""), sidebar::tree_empty_message("  "));
-    assert_ne!(sidebar::tree_empty_message(""), sidebar::tree_empty_message("needle"));
+    assert_eq!(
+        sidebar::tree_empty_message(""),
+        sidebar::tree_empty_message("  ")
+    );
+    assert_ne!(
+        sidebar::tree_empty_message(""),
+        sidebar::tree_empty_message("needle")
+    );
     let resources = D2dResources::new()?;
     let mut surface = RenderSurface::offscreen(&resources, 960, 600, 96.0)?;
     let mut view = contrast_view();
@@ -1174,7 +1221,10 @@ fn targeted_sidebar_empty_copy_and_case_insensitive_bookmark() -> Result<()> {
     paint(&mut view, &mut surface, Size::new(960.0, 600.0))?;
     for (i, selected) in [(0, true), (1, false)] {
         let r = rect(&view, HitTarget::Bookmark(i));
-        assert_eq!(surface.read_pixel((r.x + 4.0) as u32, r.center().y as u32)?[1] < 30, selected);
+        assert_eq!(
+            surface.read_pixel((r.x + 4.0) as u32, r.center().y as u32)?[1] < 30,
+            selected
+        );
     }
     Ok(())
 }
@@ -1189,7 +1239,9 @@ fn targeted_tab_search_and_inspector_history_across_drawer_breakpoint() -> Resul
     let search = Some(HitTarget::Focus(TextFocus::Search));
     for _ in 0..view.hit_map().regions().len() + 2 {
         plain(&mut view, 9);
-        if view.state.keyboard_focus == search { break; }
+        if view.state.keyboard_focus == search {
+            break;
+        }
     }
     assert_eq!(view.state.keyboard_focus, search);
     assert!(!view.state.search_active && view.state.text_focus.is_none());
@@ -1241,14 +1293,16 @@ fn targeted_wrapped_previews_reach_last_change_and_export_copies_whole_text() ->
     view.state.close_overlays();
     view.state.open_modal(ActiveModal::Import);
     view.state.import_state = LoadState::Ready;
-    view.state.import_preview = (0..30).map(|i| PreviewChange {
-        target: None,
-        path: r"HKCU\虚拟键".into(),
-        name: format!("值{i}"),
-        before: Some("旧值".into()),
-        after: Some("跨行文字🚀 ".repeat(if i == 29 { 550 } else { 5 })),
-        tier: RiskTier::T2,
-    }).collect();
+    view.state.import_preview = (0..30)
+        .map(|i| PreviewChange {
+            target: None,
+            path: r"HKCU\虚拟键".into(),
+            name: format!("值{i}"),
+            before: Some("旧值".into()),
+            after: Some("跨行文字🚀 ".repeat(if i == 29 { 550 } else { 5 })),
+            tier: RiskTier::T2,
+        })
+        .collect();
     paint(&mut view, &mut surface, size)?;
     let (body, max) = painted_scroll(&view, ScrollArea::Overlay);
     plain(&mut view, 0x23);
@@ -1256,7 +1310,13 @@ fn targeted_wrapped_previews_reach_last_change_and_export_copies_whole_text() ->
     paint(&mut view, &mut surface, size)?;
     let last = rect(&view, HitTarget::RecordingChangeRow(29));
     assert!(last.bottom() <= body.bottom() && last.height > body.height * 0.8);
-    assert!(!view.hit_map().regions().iter().any(|h| h.target == HitTarget::RecordingChangeRow(28)));
+    assert!(
+        !view
+            .hit_map()
+            .regions()
+            .iter()
+            .any(|h| h.target == HitTarget::RecordingChangeRow(28))
+    );
     Ok(())
 }
 
@@ -1264,27 +1324,48 @@ fn targeted_wrapped_previews_reach_last_change_and_export_copies_whole_text() ->
 fn targeted_arrow_navigation_uses_painted_bounds_with_banners_and_dpi() -> Result<()> {
     let resources = D2dResources::new()?;
     for dpi in [96.0, 144.0, 192.0] {
-        let mut surface = RenderSurface::offscreen(&resources, (1200.0 * dpi / 96.0) as u32,
-            (600.0 * dpi / 96.0) as u32, dpi)?;
+        let mut surface = RenderSurface::offscreen(
+            &resources,
+            (1200.0 * dpi / 96.0) as u32,
+            (600.0 * dpi / 96.0) as u32,
+            dpi,
+        )?;
         let mut view = RegisView::new(sample::workspace());
         let size = Size::new(1200.0, 600.0);
         view.on_event(InputEvent::Resize { size, dpi });
         view.state.clipboard_hint = Some(r"HKCU\虚拟键".into());
         view.state.info_bar = Some(InfoBar {
-            kind: InfoKind::Warning, message: "示例警告".into(), action: None,
+            kind: InfoKind::Warning,
+            message: "示例警告".into(),
+            action: None,
         });
-        view.state.tree_nodes = (0..42).map(|i| TreeNode::new(format!(r"HKCU\示例{i}"), 0, 0)).collect();
-        view.state.current_values = (0..42).map(|i| ValueState::new(
-            RegValue::new(format!("值{i:02}"), RegValueData::Dword(i)))).collect();
+        view.state.tree_nodes = (0..42)
+            .map(|i| TreeNode::new(format!(r"HKCU\示例{i}"), 0, 0))
+            .collect();
+        view.state.current_values = (0..42)
+            .map(|i| ValueState::new(RegValue::new(format!("值{i:02}"), RegValueData::Dword(i))))
+            .collect();
         view.state.values_state = LoadState::Ready;
         for (area, first, last, height) in [
-            (ScrollArea::Tree, HitTarget::Tree(0), HitTarget::Tree(41), 30.0),
-            (ScrollArea::Values, HitTarget::Value(0), HitTarget::Value(41), 32.0),
+            (
+                ScrollArea::Tree,
+                HitTarget::Tree(0),
+                HitTarget::Tree(41),
+                30.0,
+            ),
+            (
+                ScrollArea::Values,
+                HitTarget::Value(0),
+                HitTarget::Value(41),
+                32.0,
+            ),
         ] {
             view.state.selected_value = Some(0);
             view.state.keyboard_focus = Some(first);
             paint(&mut view, &mut surface, size)?;
-            for _ in 0..41 { plain(&mut view, 0x28); }
+            for _ in 0..41 {
+                plain(&mut view, 0x28);
+            }
             paint(&mut view, &mut surface, size)?;
             let body = painted_scroll(&view, area).0;
             assert_eq!(view.state.keyboard_focus, Some(last.clone()));

@@ -4,10 +4,7 @@ use common::{Fixture, SID, confirm};
 use regis_app::controller::{AppController, HostAction};
 use regis_core::{
     CanonicalPath, CanonicalRoot, RegBackend, RegPath, RegReadBackend, RegType, RegValueData,
-    RegView,
-    commands::SearchSelectionItem,
-    reg_format::parse_reg,
-    tx::RawValue,
+    RegView, commands::SearchSelectionItem, reg_format::parse_reg, tx::RawValue,
 };
 use regis_d2d::ui::{SearchResult, SemanticKind, UiCommand};
 
@@ -55,11 +52,23 @@ fn jump_targets_decode_files_clsid_fallbacks_and_registry_paths() {
     let primary_clsid = hklm(&format!(r"SOFTWARE\Classes\CLSID\{guid}"));
     let wow_clsid = hklm(&format!(r"SOFTWARE\Classes\WOW6432Node\CLSID\{guid_wow}"));
     fixture.memory.create_key(&hklm("SOFTWARE")).unwrap();
-    fixture.memory.create_key(&hklm(r"SOFTWARE\Classes")).unwrap();
-    fixture.memory.create_key(&hklm(r"SOFTWARE\Classes\CLSID")).unwrap();
+    fixture
+        .memory
+        .create_key(&hklm(r"SOFTWARE\Classes"))
+        .unwrap();
+    fixture
+        .memory
+        .create_key(&hklm(r"SOFTWARE\Classes\CLSID"))
+        .unwrap();
     fixture.memory.create_key(&primary_clsid).unwrap();
-    fixture.memory.create_key(&hklm(r"SOFTWARE\Classes\WOW6432Node")).unwrap();
-    fixture.memory.create_key(&hklm(r"SOFTWARE\Classes\WOW6432Node\CLSID")).unwrap();
+    fixture
+        .memory
+        .create_key(&hklm(r"SOFTWARE\Classes\WOW6432Node"))
+        .unwrap();
+    fixture
+        .memory
+        .create_key(&hklm(r"SOFTWARE\Classes\WOW6432Node\CLSID"))
+        .unwrap();
     fixture.memory.create_key(&wow_clsid).unwrap();
 
     let existing_file = fixture.directory.0.join("sample.txt");
@@ -70,7 +79,10 @@ fn jump_targets_decode_files_clsid_fallbacks_and_registry_paths() {
         .memory
         .set_value(
             &root,
-            &raw_sz("CmdFile", &format!("\"{}\" --flag", existing_file.display())),
+            &raw_sz(
+                "CmdFile",
+                &format!("\"{}\" --flag", existing_file.display()),
+            ),
         )
         .unwrap();
     fixture
@@ -94,14 +106,20 @@ fn jump_targets_decode_files_clsid_fallbacks_and_registry_paths() {
         cmd_val
             .cards
             .iter()
-            .any(|c| c.kind == SemanticKind::FilePath && c.jump.as_deref() == Some(&existing_file.to_string_lossy()))
+            .any(|c| c.kind == SemanticKind::FilePath
+                && c.jump.as_deref() == Some(&existing_file.to_string_lossy()))
     );
     let clsid_val = state
         .current_values
         .iter()
         .find(|v| v.value.name == "ClsidRef")
         .unwrap();
-    assert!(clsid_val.cards.iter().any(|c| c.kind == SemanticKind::Clsid));
+    assert!(
+        clsid_val
+            .cards
+            .iter()
+            .any(|c| c.kind == SemanticKind::Clsid)
+    );
     let reg_val = state
         .current_values
         .iter()
@@ -131,18 +149,21 @@ fn jump_targets_decode_files_clsid_fallbacks_and_registry_paths() {
         UiCommand::LocateFile(missing_file_in_existing_dir.to_string_lossy().into_owned()),
     );
     let actions = app.drain_host_actions();
-    assert!(actions.iter().any(|a| matches!(
-        a,
-        HostAction::RevealInExplorer { select: false, .. }
-    )));
-    assert!(state.toasts.iter().any(|t| t.message.contains("已打开所在目录")));
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, HostAction::RevealInExplorer { select: false, .. }))
+    );
+    assert!(
+        state
+            .toasts
+            .iter()
+            .any(|t| t.message.contains("已打开所在目录"))
+    );
 
     // 3. JumpClsid resolves primary HKCR\CLSID\{guid} and falls back to WOW6432Node.
     app.dispatch(&mut state, UiCommand::JumpClsid(guid.into()));
-    assert_eq!(
-        state.path(),
-        format!(r"HKEY_CLASSES_ROOT\CLSID\{guid}")
-    );
+    assert_eq!(state.path(), format!(r"HKEY_CLASSES_ROOT\CLSID\{guid}"));
     app.dispatch(&mut state, UiCommand::JumpClsid(guid_wow.into()));
     assert_eq!(
         state.path(),
@@ -219,7 +240,10 @@ fn search_batch_delete_export_and_single_undo() {
     assert!(parsed.operations.len() >= 3);
 
     // Read-only lock blocks batch delete.
-    app.dispatch(&mut state, UiCommand::BatchDeleteSearchResults(selected.clone()));
+    app.dispatch(
+        &mut state,
+        UiCommand::BatchDeleteSearchResults(selected.clone()),
+    );
     assert!(fixture.memory.get_key_meta(&sub_a).is_ok());
 
     // Unlock and batch delete in one transaction batch.
@@ -276,7 +300,12 @@ fn find_and_replace_preview_rehearsal_commit_and_single_undo() {
             &root,
             &RawValue {
                 name: "ExpPath".encode_utf16().collect(),
-                data: RegValueData::ExpandSz(r"%OLDROOT%\bin\tool.exe\0".replace("\\0", "\0").encode_utf16().collect()),
+                data: RegValueData::ExpandSz(
+                    r"%OLDROOT%\bin\tool.exe\0"
+                        .replace("\\0", "\0")
+                        .encode_utf16()
+                        .collect(),
+                ),
             },
         )
         .unwrap();
@@ -547,7 +576,9 @@ fn copy_paste_subkey_and_values_with_conflict_renaming_undo_redo_and_restart() {
         let copy1 = hkcu(r"Software\Fixture\Dst\Src");
         assert!(fixture.memory.get_key_meta(&copy1).is_ok());
         assert_eq!(
-            RegPath::parse(r"HKCU\Software\Fixture\Dst\Src").unwrap().leaf(),
+            RegPath::parse(r"HKCU\Software\Fixture\Dst\Src")
+                .unwrap()
+                .leaf(),
             "Src"
         );
     }
@@ -557,9 +588,7 @@ fn copy_paste_subkey_and_values_with_conflict_renaming_undo_redo_and_restart() {
 #[test]
 fn real_windows_e2e_power_features() {
     use regis_app::{
-        backend::BackendRouter,
-        cli::GuiOptions,
-        controller::ControllerOptions,
+        backend::BackendRouter, cli::GuiOptions, controller::ControllerOptions,
         platform::current_sid,
     };
     use regis_backend::Win32Backend;
@@ -630,7 +659,10 @@ fn real_windows_e2e_power_features() {
         .set_value(&root, &raw_sz("ClsidRef", clsid_this_pc))
         .unwrap();
     win32
-        .set_value(&root, &raw_sz("RegRef", &format!(r"HKCU\{root_subkey}\TargetSub")))
+        .set_value(
+            &root,
+            &raw_sz("RegRef", &format!(r"HKCU\{root_subkey}\TargetSub")),
+        )
         .unwrap();
 
     // 2. Batch delete & export
@@ -906,10 +938,7 @@ fn real_windows_e2e_power_features() {
     );
     assert_eq!(
         win32
-            .read_value(
-                &copy_dst,
-                &"ValA - 副本".encode_utf16().collect::<Vec<_>>()
-            )
+            .read_value(&copy_dst, &"ValA - 副本".encode_utf16().collect::<Vec<_>>())
             .unwrap()
             .data,
         RegValueData::string("alpha")

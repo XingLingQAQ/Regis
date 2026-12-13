@@ -109,7 +109,8 @@ fn simulated_child_permissions_are_explicitly_provisional() {
             .read_acl(&path(r"App\Fresh"))
             .unwrap()
             .summary
-            .iter().any(|line| line.contains("待实际创建确认"))
+            .iter()
+            .any(|line| line.contains("待实际创建确认"))
     );
 }
 

@@ -306,7 +306,9 @@ impl AppController<'_> {
         let candidates = [
             RegPath::parse(&format!(r"HKEY_CLASSES_ROOT\CLSID\{guid}"))?,
             RegPath::parse(&format!(r"HKEY_CLASSES_ROOT\WOW6432Node\CLSID\{guid}"))?,
-            RegPath::parse(&format!(r"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{guid}"))?,
+            RegPath::parse(&format!(
+                r"HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{guid}"
+            ))?,
         ];
         for candidate in &candidates {
             if self.backend.get_key_meta(candidate).is_ok() {

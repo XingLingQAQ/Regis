@@ -236,7 +236,9 @@ mod tests {
         assert_eq!(summary.t1_count, 1);
         assert_eq!(summary.t2_count, 1);
         assert_eq!(
-            summary.by_category.get(&AppFootprintCategory::SoftwareConfig),
+            summary
+                .by_category
+                .get(&AppFootprintCategory::SoftwareConfig),
             Some(&1)
         );
         assert_eq!(

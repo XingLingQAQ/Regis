@@ -101,7 +101,12 @@ impl Painter<'_, '_> {
         )
     }
 
-    pub(crate) fn button_face(&mut self, rect: Rect, target: HitTarget, style: ButtonStyle) -> Color {
+    pub(crate) fn button_face(
+        &mut self,
+        rect: Rect,
+        target: HitTarget,
+        style: ButtonStyle,
+    ) -> Color {
         let c = self.palette;
         if style == ButtonStyle::Disabled {
             self.hit(rect, HitTarget::Disabled(Box::new(target)));

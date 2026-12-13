@@ -132,7 +132,11 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
 
     // Row 2: Match chips
     let chips = [
-        ("键名", HitTarget::SearchMatch(SearchField::Keys), filters.keys),
+        (
+            "键名",
+            HitTarget::SearchMatch(SearchField::Keys),
+            filters.keys,
+        ),
         (
             "值名",
             HitTarget::SearchMatch(SearchField::Names),
@@ -144,11 +148,7 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
             filters.data,
         ),
         (".* 正则", HitTarget::SearchRegex, p.state.search.regex),
-        (
-            "Aa 大小写",
-            HitTarget::SearchCase,
-            filters.case_sensitive,
-        ),
+        ("Aa 大小写", HitTarget::SearchCase, filters.case_sensitive),
     ];
     let mut x = r.x + 16.0;
     let mut y = top_y + 36.0;
@@ -197,10 +197,19 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
     p.clipped(list, |p| {
         if entries.is_empty() {
             let (title, help) = match &p.state.search_state {
-                LoadState::Ready => ("没有匹配的注册表项", "可以切换为“全局注册表”，或勾选更多匹配字段。"),
-                LoadState::Loading => ("正在扫描注册表…", "匹配结果会实时出现，可随时点击“停止”保留已找到的项。"),
+                LoadState::Ready => (
+                    "没有匹配的注册表项",
+                    "可以切换为“全局注册表”，或勾选更多匹配字段。",
+                ),
+                LoadState::Loading => (
+                    "正在扫描注册表…",
+                    "匹配结果会实时出现，可随时点击“停止”保留已找到的项。",
+                ),
                 LoadState::Error(error) => ("搜索失败", error.as_str()),
-                LoadState::Idle => ("内联搜索注册表", "在顶部搜索框输入关键词，按 Enter 开始；按 Esc 返回值表。"),
+                LoadState::Idle => (
+                    "内联搜索注册表",
+                    "在顶部搜索框输入关键词，按 Enter 开始；按 Esc 返回值表。",
+                ),
             };
             return widgets::empty_state::draw(
                 p,
@@ -240,7 +249,11 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
                     IconKind::PanelLeft
                 },
                 Rect::new(row.x + 10.0, row.center().y - 7.5, 15.0, 15.0),
-                if selected { p.selected_ink(p.palette.ac) } else { p.palette.ac },
+                if selected {
+                    p.selected_ink(p.palette.ac)
+                } else {
+                    p.palette.ac
+                },
             )?;
             let mut right_edge = row.right() - 10.0;
             let tier = search_result_tier(&v.path, p.state.view_32);
@@ -269,8 +282,16 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
                 &pattern,
                 selected,
             )?;
-            let preview_w = if v.preview.is_empty() { 0.0 } else { text_w * 0.42 };
-            let ink = if selected { p.selected_ink(p.palette.tx2) } else { p.palette.tx3 };
+            let preview_w = if v.preview.is_empty() {
+                0.0
+            } else {
+                text_w * 0.42
+            };
+            let ink = if selected {
+                p.selected_ink(p.palette.tx2)
+            } else {
+                p.palette.tx3
+            };
             let font = FontStyle::Mono(11.5);
             let path_w = text_w - preview_w;
             // Keep the last whole key visible instead of spending the available
@@ -287,13 +308,20 @@ pub(crate) fn draw_inline(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
             p.text(
                 path,
                 Rect::new(row.x + 36.0, row.y + 23.0, path_w, 18.0),
-                font, ink,
+                font,
+                ink,
             )?;
             if preview_w > 10.0 {
                 p.text(
                     &v.preview,
-                    Rect::new(right_edge - preview_w + 8.0, row.y + 23.0, preview_w - 8.0, 18.0),
-                    FontStyle::Mono(11.5), ink,
+                    Rect::new(
+                        right_edge - preview_w + 8.0,
+                        row.y + 23.0,
+                        preview_w - 8.0,
+                        18.0,
+                    ),
+                    FontStyle::Mono(11.5),
+                    ink,
                 )?;
             }
             p.hit(row, HitTarget::SearchResult(i));
@@ -324,7 +352,11 @@ fn highlight(
     pattern: &std::result::Result<regex::Regex, regex::Error>,
     selected: bool,
 ) -> Result<()> {
-    let ink = if selected { p.selected_ink(p.palette.tx) } else { p.palette.tx };
+    let ink = if selected {
+        p.selected_ink(p.palette.tx)
+    } else {
+        p.palette.tx
+    };
     p.clipped(r, |p| {
         if let Ok(pattern) = pattern {
             for found in pattern.find_iter(text).filter(|found| !found.is_empty()) {
@@ -333,7 +365,8 @@ fn highlight(
                 if p.state.theme_mode == crate::theme::ThemeMode::HighContrast {
                     // A solid COLOR_HIGHLIGHT block can hide COLOR_WINDOWTEXT.
                     // Underline instead so the background/foreground pair stays intact.
-                    p.ctx.draw_hline(r.x + x, r.x + x + width, r.bottom() - 2.0, ink);
+                    p.ctx
+                        .draw_hline(r.x + x, r.x + x + width, r.bottom() - 2.0, ink);
                 } else {
                     p.ctx.fill_rounded_rect(
                         Rect::new(r.x + x, r.y + 2.0, width, r.height - 4.0),

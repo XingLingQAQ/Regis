@@ -151,9 +151,7 @@ pub fn render(
         p.paint_scrollbars();
     }
     overlays::draw(&mut p, l.bounds)?;
-    if state.active_modal.is_some()
-        || state.active_drawer.is_some()
-        || state.context_menu.is_some()
+    if state.active_modal.is_some() || state.active_drawer.is_some() || state.context_menu.is_some()
     {
         titlebar::draw_controls(&mut p, size)?;
     }
@@ -379,13 +377,20 @@ impl RegisView {
         let tab = self.state.active().id;
         let selected = self.state.selected_value;
         let old_view = self.state.view_32;
-        let row_menu = self.state.context_menu.as_ref().and_then(|m| match &m.kind {
-            ContextMenuKind::ValueRow { index, .. } => Some((
-                *index,
-                self.state.current_values.get(*index).map(|v| v.value.clone()),
-            )),
-            _ => None,
-        });
+        let row_menu = self
+            .state
+            .context_menu
+            .as_ref()
+            .and_then(|m| match &m.kind {
+                ContextMenuKind::ValueRow { index, .. } => Some((
+                    *index,
+                    self.state
+                        .current_values
+                        .get(*index)
+                        .map(|v| v.value.clone()),
+                )),
+                _ => None,
+            });
         let approvals = self.state.pending_approvals.clone();
         let reasons = self.state.approval_reasons.clone();
         let layout_before = LayoutSnapshot::capture(&self.state);
@@ -629,7 +634,8 @@ impl RegisView {
         if self.state.text_focus == Some(focus) {
             let searching = self.state.search_state == LoadState::Loading;
             self.edit_text(|selection, value| selection.replace(value, text));
-            if searching && focus == TextFocus::Search && self.state.search_state == LoadState::Idle {
+            if searching && focus == TextFocus::Search && self.state.search_state == LoadState::Idle
+            {
                 self.commands.push(UiCommand::StopSearch);
             }
         }
@@ -647,7 +653,8 @@ impl RegisView {
             self.state.text_focus,
             Some(TextFocus::ReplaceFind | TextFocus::ReplaceWith)
         ) {
-            self.commands.push(self.state.preview_find_replace_command());
+            self.commands
+                .push(self.state.preview_find_replace_command());
         }
     }
     fn target_at(&self, position: Point) -> Option<HitTarget> {
@@ -688,15 +695,14 @@ impl RegisView {
     fn open_context_menu_at(&mut self, position: Point, target: Option<HitTarget>) {
         self.state.new_menu = false;
         let kind = match target {
-            Some(HitTarget::Tree(i) | HitTarget::ExpandTree(i)) => {
-                self.state
-                    .tree_nodes
-                    .get(i)
-                    .map(|node| ContextMenuKind::TreeNode {
-                        path: node.path.clone(),
-                        index: i,
-                    })
-            }
+            Some(HitTarget::Tree(i) | HitTarget::ExpandTree(i)) => self
+                .state
+                .tree_nodes
+                .get(i)
+                .map(|node| ContextMenuKind::TreeNode {
+                    path: node.path.clone(),
+                    index: i,
+                }),
             Some(HitTarget::Value(i) | HitTarget::CheckValue(i)) => {
                 if i < self.state.current_values.len() {
                     self.activate(HitTarget::Value(i));
@@ -752,31 +758,28 @@ impl RegisView {
                     focus: TextFocus::Address,
                 })
             }
-            Some(HitTarget::HistoryRow(id) | HitTarget::InspectorHistoryRow(id)) => self
-                .state
-                .history
-                .iter()
-                .find(|h| h.id == id)
-                .map(|h| ContextMenuKind::HistoryEntry {
-                    target: h.target.clone(),
-                    id: h.id,
-                    path: h.path.clone(),
-                    value_text: h.after.clone().or_else(|| h.before.clone()),
-                }),
+            Some(HitTarget::HistoryRow(id) | HitTarget::InspectorHistoryRow(id)) => {
+                self.state.history.iter().find(|h| h.id == id).map(|h| {
+                    ContextMenuKind::HistoryEntry {
+                        target: h.target.clone(),
+                        id: h.id,
+                        path: h.path.clone(),
+                        value_text: h.after.clone().or_else(|| h.before.clone()),
+                    }
+                })
+            }
             Some(HitTarget::DiagnosticRow(i) | HitTarget::ToolJump(i)) => {
                 let kind = match self.state.active_modal {
                     Some(ActiveModal::Toolbox(ToolboxTab::Bloat)) => DiagnosticKind::Bloat,
                     _ => DiagnosticKind::Linter,
                 };
-                self.state
-                    .diagnostic_slot(kind)
-                    .results
-                    .get(i)
-                    .map(|res| ContextMenuKind::DiagnosticItem {
+                self.state.diagnostic_slot(kind).results.get(i).map(|res| {
+                    ContextMenuKind::DiagnosticItem {
                         target: res.target.clone(),
                         path: res.path.clone(),
                         value_text: format!("{} · {}", res.title, res.detail),
-                    })
+                    }
+                })
             }
             Some(HitTarget::RecordingChangeRow(i)) => {
                 let change = match self.state.active_modal {
@@ -1124,7 +1127,11 @@ impl RegisView {
                 }
                 if modifiers.shift {
                     let anchor = self.state.search_anchor.unwrap_or(*i);
-                    let (lo, hi) = if anchor <= *i { (anchor, *i) } else { (*i, anchor) };
+                    let (lo, hi) = if anchor <= *i {
+                        (anchor, *i)
+                    } else {
+                        (*i, anchor)
+                    };
                     for idx in lo..=hi {
                         if idx < self.state.search_results.len() {
                             self.state.search_checked.insert(idx);
@@ -1147,7 +1154,11 @@ impl RegisView {
                 }
                 if modifiers.shift {
                     let anchor = self.state.selected_value.unwrap_or(*i);
-                    let (lo, hi) = if anchor <= *i { (anchor, *i) } else { (*i, anchor) };
+                    let (lo, hi) = if anchor <= *i {
+                        (anchor, *i)
+                    } else {
+                        (*i, anchor)
+                    };
                     for idx in lo..=hi {
                         if idx < self.state.current_values.len() {
                             self.state.checked_values.insert(idx);
@@ -1200,16 +1211,24 @@ impl RegisView {
     }
     fn scroll_viewport(&self, area: ScrollArea) -> Option<(f32, f32)> {
         self.hits.regions().iter().rev().find_map(|hit| {
-            if let HitTarget::Scroll(t) = hit.target && t.area == area {
+            if let HitTarget::Scroll(t) = hit.target
+                && t.area == area
+            {
                 Some((hit.rect.height, t.max_offset))
-            } else { None }
+            } else {
+                None
+            }
         })
     }
 
     fn overlay_keys(&mut self, key: u32) -> bool {
-        let Some((height, max)) = self.scroll_viewport(ScrollArea::Overlay) else { return false };
+        let Some((height, max)) = self.scroll_viewport(ScrollArea::Overlay) else {
+            return false;
+        };
         let state = &mut self.state;
-        if let Some(view) = state.active_modal.and_then(super::diagnostic_views::DiagnosticView::from_modal)
+        if let Some(view) = state
+            .active_modal
+            .and_then(super::diagnostic_views::DiagnosticView::from_modal)
             && view != super::diagnostic_views::DiagnosticView::Differences
             && view.count(state) > 0
             && state.text_focus.is_none()
@@ -1218,7 +1237,9 @@ impl RegisView {
             let count = view.count(state);
             let current = match state.keyboard_focus {
                 Some(HitTarget::ToolJump(i)) => Some(i),
-                Some(HitTarget::CompareSnapshot(id)) => state.snapshots.iter().position(|s| s.id == id),
+                Some(HitTarget::CompareSnapshot(id)) => {
+                    state.snapshots.iter().position(|s| s.id == id)
+                }
                 _ => None,
             };
             let page = (height / 74.0).floor().max(1.0) as usize;
@@ -1229,12 +1250,21 @@ impl RegisView {
                 0x28 => current.map_or(0, |i| i + 1),
                 0x21 => current.unwrap_or(0).saturating_sub(page),
                 _ => current.unwrap_or(0).saturating_add(page),
-            }.min(count - 1);
-            state.keyboard_focus = Some(if view == super::diagnostic_views::DiagnosticView::Snapshots {
-                HitTarget::CompareSnapshot(state.snapshots[i].id)
-            } else { HitTarget::ToolJump(i) });
+            }
+            .min(count - 1);
+            state.keyboard_focus = Some(
+                if view == super::diagnostic_views::DiagnosticView::Snapshots {
+                    HitTarget::CompareSnapshot(state.snapshots[i].id)
+                } else {
+                    HitTarget::ToolJump(i)
+                },
+            );
             let y = i as f32 * 74.0;
-            state.overlay_scroll = state.overlay_scroll.min(y).max(y + 64.0 - height).clamp(0.0, max);
+            state.overlay_scroll = state
+                .overlay_scroll
+                .min(y)
+                .max(y + 64.0 - height)
+                .clamp(0.0, max);
             return true;
         }
         let step = (height - 24.0).max(24.0);
@@ -1244,7 +1274,8 @@ impl RegisView {
             0x24 if state.text_focus.is_none() => 0.0,
             0x23 if state.text_focus.is_none() => max,
             _ => return false,
-        }.clamp(0.0, max);
+        }
+        .clamp(0.0, max);
         true
     }
 
@@ -1342,13 +1373,15 @@ impl RegisView {
         }
         if ctrl && key == 13 {
             if self.state.active_modal == Some(ActiveModal::Search)
-                || (!overlay && self.state.search_active
+                || (!overlay
+                    && self.state.search_active
                     && (self.state.text_focus == Some(TextFocus::Search)
                         || matches!(self.state.keyboard_focus, Some(HitTarget::SearchResult(_)))))
             {
                 self.activate(HitTarget::PinSearch);
             } else if !overlay
-                && (!self.state.search_active || matches!(self.state.text_focus, Some(TextFocus::Inspector(_))))
+                && (!self.state.search_active
+                    || matches!(self.state.text_focus, Some(TextFocus::Inspector(_))))
                 && self.state.sidebar_mode == SidebarMode::RegistryTree
                 && self.state.right_open
                 && self.state.right_mode == RightMode::Inspector
@@ -1367,7 +1400,8 @@ impl RegisView {
                 } else {
                     (self.state.command_selected + 1).min(commands.len() - 1)
                 };
-                let y = super::command_palette::selected_y(&self.state, self.state.command_selected);
+                let y =
+                    super::command_palette::selected_y(&self.state, self.state.command_selected);
                 let visible_h =
                     (super::command_palette::modal_height(&self.state) - 180.0).max(68.0);
                 self.state.overlay_scroll = self
@@ -1414,7 +1448,9 @@ impl RegisView {
                             Some(HitTarget::Tree(i) | HitTarget::ExpandTree(i))
                                 if registry_visible =>
                             {
-                                let Some(node) = self.state.tree_nodes.get(i) else { return };
+                                let Some(node) = self.state.tree_nodes.get(i) else {
+                                    return;
+                                };
                                 if node.path.contains('\\') {
                                     self.commands.push(UiCommand::CopySubkey(node.path.clone()));
                                 } else {
@@ -1447,7 +1483,9 @@ impl RegisView {
                     {
                         let target_path = match self.state.keyboard_focus {
                             Some(HitTarget::Tree(i) | HitTarget::ExpandTree(i)) => {
-                                let Some(node) = self.state.tree_nodes.get(i) else { return };
+                                let Some(node) = self.state.tree_nodes.get(i) else {
+                                    return;
+                                };
                                 node.path.clone()
                             }
                             _ => self.state.path().to_owned(),
@@ -1570,11 +1608,21 @@ impl RegisView {
                 };
                 let y = (next + groups) as f32 * 44.0;
                 if self.state.search_active {
-                    self.state.search_scroll =
-                        self.state.search_scroll.min(y).max((y + 44.0 - self.scroll_viewport(ScrollArea::SearchResults).map_or(164.0, |v| v.0)).max(0.0));
+                    self.state.search_scroll = self.state.search_scroll.min(y).max(
+                        (y + 44.0
+                            - self
+                                .scroll_viewport(ScrollArea::SearchResults)
+                                .map_or(164.0, |v| v.0))
+                        .max(0.0),
+                    );
                 } else {
-                    self.state.overlay_scroll =
-                        self.state.overlay_scroll.min(y).max((y + 44.0 - self.scroll_viewport(ScrollArea::Overlay).map_or(204.0, |v| v.0)).max(0.0));
+                    self.state.overlay_scroll = self.state.overlay_scroll.min(y).max(
+                        (y + 44.0
+                            - self
+                                .scroll_viewport(ScrollArea::Overlay)
+                                .map_or(204.0, |v| v.0))
+                        .max(0.0),
+                    );
                 }
             }
             return;
@@ -1673,11 +1721,14 @@ impl RegisView {
                         self.activate(HitTarget::Value(rows[next]));
                         self.state.keyboard_focus = Some(HitTarget::Value(rows[next]));
                         let l = WorkspaceLayout::new(self.size, self.state.workspace_options());
-                        self.state.values_scroll = self
-                            .state
-                            .values_scroll
-                            .min(next as f32 * 32.0)
-                            .max(((next + 1) as f32 * 32.0 - self.scroll_viewport(ScrollArea::Values).map_or(l.table_body.height, |v| v.0)).max(0.0));
+                        self.state.values_scroll =
+                            self.state.values_scroll.min(next as f32 * 32.0).max(
+                                ((next + 1) as f32 * 32.0
+                                    - self
+                                        .scroll_viewport(ScrollArea::Values)
+                                        .map_or(l.table_body.height, |v| v.0))
+                                .max(0.0),
+                            );
                     }
                 }
                 0x2E => self.activate(HitTarget::DeleteValue),
@@ -1733,7 +1784,10 @@ impl RegisView {
             None => 0,
         };
         if let HitTarget::Focus(focus) = targets[next] {
-            if focus == TextFocus::Search && !self.state.search_active && self.state.active_modal.is_none() {
+            if focus == TextFocus::Search
+                && !self.state.search_active
+                && self.state.active_modal.is_none()
+            {
                 // Tab only moves focus. Enter/Space explicitly opens the search workspace.
                 self.state.text_focus = None;
             } else {
@@ -1825,7 +1879,10 @@ impl WindowHandler for RegisView {
                     && self.size.width >= crate::layout::NARROW_WIDTH
                     && !(self.state.active_modal.is_none()
                         && self.state.active_drawer.is_none()
-                        && matches!(self.state.text_focus, Some(TextFocus::Inspector(_) | TextFocus::Mcp)))
+                        && matches!(
+                            self.state.text_focus,
+                            Some(TextFocus::Inspector(_) | TextFocus::Mcp)
+                        ))
                 {
                     self.state.right_open = false;
                     self.state.return_focus = None;
@@ -1867,7 +1924,8 @@ impl WindowHandler for RegisView {
             InputEvent::Close => return false,
             InputEvent::Tick => return false,
         }
-        if searching && self.state.search_state == LoadState::Idle
+        if searching
+            && self.state.search_state == LoadState::Idle
             && !self.commands.contains(&UiCommand::StopSearch)
         {
             self.commands.push(UiCommand::StopSearch);

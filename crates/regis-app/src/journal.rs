@@ -18,7 +18,9 @@ pub fn index_cache_path(directory: &Path, sid: &str) -> Option<std::path::PathBu
     let parts = rest.split('-');
     if sid.len() > 184
         || parts.clone().count() < 3
-        || !parts.into_iter().all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        || !parts
+            .into_iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
     {
         return None;
     }

@@ -81,29 +81,32 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
             0.0
         };
     let right_x = r.right() - memory_w - 112.0 - pills_w;
-    p.clipped(Rect::new(r.x, r.y, (right_x - r.x - 8.0).max(0.0), r.height), |p| {
-        let mut x = r.x + 6.0;
-        for (i, text) in segments.iter().enumerate() {
-            let font = if matches!(i, 0 | 2 | 4) {
-                FontStyle::Mono(12.0)
-            } else {
-                FontStyle::Sans(12.0)
-            };
-            let w = p.width(text, font)? + 20.0;
-            if i > 0 {
-                p.ctx
-                    .draw_vline(x, r.y + 8.0, r.bottom() - 8.0, p.palette.div);
+    p.clipped(
+        Rect::new(r.x, r.y, (right_x - r.x - 8.0).max(0.0), r.height),
+        |p| {
+            let mut x = r.x + 6.0;
+            for (i, text) in segments.iter().enumerate() {
+                let font = if matches!(i, 0 | 2 | 4) {
+                    FontStyle::Mono(12.0)
+                } else {
+                    FontStyle::Sans(12.0)
+                };
+                let w = p.width(text, font)? + 20.0;
+                if i > 0 {
+                    p.ctx
+                        .draw_vline(x, r.y + 8.0, r.bottom() - 8.0, p.palette.div);
+                }
+                p.text(
+                    text,
+                    Rect::new(x + 10.0, r.y, w - 20.0, r.height),
+                    font,
+                    p.palette.tx2,
+                )?;
+                x += w;
             }
-            p.text(
-                text,
-                Rect::new(x + 10.0, r.y, w - 20.0, r.height),
-                font,
-                p.palette.tx2,
-            )?;
-            x += w;
-        }
-        Ok(())
-    })?;
+            Ok(())
+        },
+    )?;
     let mut status_x = right_x;
     for (kind, pill_text, pill_w) in &diag_pills {
         let pill = Rect::new(status_x, r.y + 5.0, *pill_w, 18.0);
@@ -114,7 +117,8 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         } else {
             p.palette.sel
         };
-        p.ctx.draw_pill(pill, fill, p.palette.ac.with_alpha(0.35), 9.0);
+        p.ctx
+            .draw_pill(pill, fill, p.palette.ac.with_alpha(0.35), 9.0);
         p.spinner(Rect::new(pill.x + 6.0, pill.y + 4.0, 10.0, 10.0));
         p.text(
             pill_text,
@@ -137,7 +141,12 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         p.spinner(Rect::new(pill.x + 6.0, pill.y + 4.0, 10.0, 10.0));
         p.text(
             pill_text,
-            Rect::new(pill.x + 19.0, pill.y, (pill.width - 24.0).max(0.0), pill.height),
+            Rect::new(
+                pill.x + 19.0,
+                pill.y,
+                (pill.width - 24.0).max(0.0),
+                pill.height,
+            ),
             FontStyle::Mono(11.0),
             p.selected_ink(p.palette.ac),
         )?;

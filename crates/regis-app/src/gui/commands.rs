@@ -9,13 +9,12 @@ pub(super) enum HostEdit {
     RenameValue { path: String, name: String },
 }
 
-pub(super) fn edit_target(
-    view: &RegisView,
-    event: &InputEvent,
-) -> Option<HostEdit> {
+pub(super) fn edit_target(view: &RegisView, event: &InputEvent) -> Option<HostEdit> {
     let state = &view.state;
-    if state.active_modal.is_some() || state.active_drawer.is_some()
-        || state.sidebar_mode == regis_d2d::ui::SidebarMode::ByApp || state.search_active
+    if state.active_modal.is_some()
+        || state.active_drawer.is_some()
+        || state.sidebar_mode == regis_d2d::ui::SidebarMode::ByApp
+        || state.search_active
     {
         return None;
     }

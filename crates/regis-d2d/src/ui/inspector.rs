@@ -538,9 +538,14 @@ fn data(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         y += 80.0;
         if let Some(path) = &card.jump {
             let (label, target) = match card.kind {
-                SemanticKind::FilePath => ("在资源管理器中定位文件", HitTarget::LocateFile(path.clone())),
+                SemanticKind::FilePath => (
+                    "在资源管理器中定位文件",
+                    HitTarget::LocateFile(path.clone()),
+                ),
                 SemanticKind::Clsid => ("跳转到 CLSID 键", HitTarget::JumpClsid(path.clone())),
-                SemanticKind::RegistryPath => ("跳转到注册表键", HitTarget::DecodeJump(path.clone())),
+                SemanticKind::RegistryPath => {
+                    ("跳转到注册表键", HitTarget::DecodeJump(path.clone()))
+                }
                 _ => ("转到注册位置", HitTarget::DecodeJump(path.clone())),
             };
             p.button(
@@ -671,19 +676,31 @@ fn draw_key_summary(p: &mut Painter<'_, '_>, r: Rect, hit: &AppRegistryHit) -> R
         let bw = p.badge_width(kind)?.min(92.0);
         p.text(
             val.name(),
-            Rect::new(row.x + 8.0, row.y + 4.0, (row.width - bw - 22.0).max(0.0), 18.0),
+            Rect::new(
+                row.x + 8.0,
+                row.y + 4.0,
+                (row.width - bw - 22.0).max(0.0),
+                18.0,
+            ),
             FontStyle::MonoMedium(12.0),
             p.palette.tx,
         )?;
-        p.badge(Rect::new(row.right() - bw - 8.0, row.y + 4.0, bw, 18.0), kind)?;
+        p.badge(
+            Rect::new(row.right() - bw - 8.0, row.y + 4.0, bw, 18.0),
+            kind,
+        )?;
         p.text(
             &val.preview,
             Rect::new(row.x + 8.0, row.y + 24.0, (row.width - 16.0).max(0.0), 18.0),
             FontStyle::Mono(11.0),
             p.palette.tx2,
         )?;
-        p.ctx
-            .draw_hline(row.x + 4.0, row.right() - 4.0, row.bottom() + 2.0, p.palette.div_soft);
+        p.ctx.draw_hline(
+            row.x + 4.0,
+            row.right() - 4.0,
+            row.bottom() + 2.0,
+            p.palette.div_soft,
+        );
         p.hit(row, target);
         y += 52.0;
     }

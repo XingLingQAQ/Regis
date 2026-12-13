@@ -256,15 +256,7 @@ mod win {
         let val_w = wide_null(value_name);
         unsafe {
             let mut key = HKEY::default();
-            if RegOpenKeyExW(
-                hkey,
-                PCWSTR(sub_w.as_ptr()),
-                None,
-                KEY_READ,
-                &mut key,
-            )
-            .is_err()
-            {
+            if RegOpenKeyExW(hkey, PCWSTR(sub_w.as_ptr()), None, KEY_READ, &mut key).is_err() {
                 return None;
             }
             let _guard = RegKeyGuard(key);
@@ -301,12 +293,16 @@ mod win {
         }
     }
 
-    fn set_reg_sz(key: HKEY, name: &str, value: &str, value_type: REG_VALUE_TYPE) -> Result<(), String> {
+    fn set_reg_sz(
+        key: HKEY,
+        name: &str,
+        value: &str,
+        value_type: REG_VALUE_TYPE,
+    ) -> Result<(), String> {
         let name_w = wide_null(name);
         let val_w = wide_null(value);
-        let bytes = unsafe {
-            std::slice::from_raw_parts(val_w.as_ptr().cast::<u8>(), val_w.len() * 2)
-        };
+        let bytes =
+            unsafe { std::slice::from_raw_parts(val_w.as_ptr().cast::<u8>(), val_w.len() * 2) };
         unsafe {
             RegSetValueExW(key, PCWSTR(name_w.as_ptr()), None, value_type, Some(bytes))
                 .ok()
@@ -614,7 +610,8 @@ mod tests {
         assert!(!changed);
         assert_eq!(out, r"C:\Tools;D:\Apps\Regis\");
 
-        let (out, changed) = path_list_add(r"C:\Tools;", r"C:\Users\Me\AppData\Local\Programs\Regis");
+        let (out, changed) =
+            path_list_add(r"C:\Tools;", r"C:\Users\Me\AppData\Local\Programs\Regis");
         assert!(changed);
         assert_eq!(out, r"C:\Tools;C:\Users\Me\AppData\Local\Programs\Regis");
     }

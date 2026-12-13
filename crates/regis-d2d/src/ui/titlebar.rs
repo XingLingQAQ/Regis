@@ -134,7 +134,9 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
     if (id, width, left, right) != (active, tabs.width, start, end) {
         offset = offset.min(start).max(end - tabs.width);
     }
-    p.state.tab_viewport.set((active, tabs.width, start, end, offset));
+    p.state
+        .tab_viewport
+        .set((active, tabs.width, start, end, offset));
     p.clipped(tabs, |p| {
         let mut x = tabs.x - offset;
         for (index, tab) in p.state.tabs.iter().enumerate() {

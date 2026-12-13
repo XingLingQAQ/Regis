@@ -18,7 +18,10 @@ use windows::{
         Graphics::{
             Direct2D::{Common::*, *},
             DirectWrite::*,
-            Dwm::{DWMWCP_ROUND, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DwmSetWindowAttribute},
+            Dwm::{
+                DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+                DwmSetWindowAttribute,
+            },
             Gdi::{BeginPaint, EndPaint, InvalidateRect, PAINTSTRUCT},
         },
         System::{
@@ -28,7 +31,10 @@ use windows::{
         },
         UI::{
             Controls::WM_MOUSELEAVE,
-            HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext},
+            HiDpi::{
+                DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow,
+                SetProcessDpiAwarenessContext,
+            },
             Input::KeyboardAndMouse::{
                 GetKeyState, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_BACK, VK_CONTROL,
                 VK_ESCAPE, VK_RETURN, VK_V,
@@ -183,9 +189,8 @@ struct D2dContext {
 impl D2dContext {
     fn new() -> Result<Self, String> {
         unsafe {
-            let factory: ID2D1Factory =
-                D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)
-                    .map_err(|e| format!("D2D1CreateFactory failed: {e}"))?;
+            let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)
+                .map_err(|e| format!("D2D1CreateFactory failed: {e}"))?;
             let dwrite: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)
                 .map_err(|e| format!("DWriteCreateFactory failed: {e}"))?;
 
@@ -206,7 +211,8 @@ impl D2dContext {
             });
             sink.AddLine(Vector2::new(11.75, 14.2));
             sink.EndFigure(D2D1_FIGURE_END_OPEN);
-            sink.Close().map_err(|e| format!("Close sink failed: {e}"))?;
+            sink.Close()
+                .map_err(|e| format!("Close sink failed: {e}"))?;
 
             let stroke_props = D2D1_STROKE_STYLE_PROPERTIES {
                 startCap: D2D1_CAP_STYLE_ROUND,
@@ -451,7 +457,10 @@ impl WizardState {
                 out.push((ControlId::Primary, Rect::new(432.0, 414.0, 108.0, 34.0)));
             }
             (Mode::Uninstall, Page::Configure) => {
-                out.push((ControlId::OptRemoveData, Rect::new(36.0, 272.0, 488.0, 32.0)));
+                out.push((
+                    ControlId::OptRemoveData,
+                    Rect::new(36.0, 272.0, 488.0, 32.0),
+                ));
                 out.push((ControlId::Cancel, Rect::new(324.0, 414.0, 96.0, 34.0)));
                 out.push((ControlId::Primary, Rect::new(432.0, 414.0, 108.0, 34.0)));
             }
@@ -742,11 +751,7 @@ impl WizardState {
         }
     }
 
-    fn draw_install_config(
-        &self,
-        target: &ID2D1HwndRenderTarget,
-        brush: &ID2D1SolidColorBrush,
-    ) {
+    fn draw_install_config(&self, target: &ID2D1HwndRenderTarget, brush: &ID2D1SolidColorBrush) {
         // Hero card
         self.draw_card(target, brush, Rect::new(20.0, 50.0, WIN_W - 40.0, 88.0));
         self.draw_brand_mark(target, brush, Rect::new(38.0, 72.0, 44.0, 44.0));
@@ -884,11 +889,7 @@ impl WizardState {
         );
     }
 
-    fn draw_uninstall_config(
-        &self,
-        target: &ID2D1HwndRenderTarget,
-        brush: &ID2D1SolidColorBrush,
-    ) {
+    fn draw_uninstall_config(&self, target: &ID2D1HwndRenderTarget, brush: &ID2D1SolidColorBrush) {
         self.draw_card(target, brush, Rect::new(20.0, 50.0, WIN_W - 40.0, 88.0));
         self.draw_brand_mark(target, brush, Rect::new(38.0, 72.0, 44.0, 44.0));
         self.draw_text(
@@ -966,13 +967,13 @@ impl WizardState {
         );
     }
 
-    fn draw_progress_page(
-        &self,
-        target: &ID2D1HwndRenderTarget,
-        brush: &ID2D1SolidColorBrush,
-    ) {
+    fn draw_progress_page(&self, target: &ID2D1HwndRenderTarget, brush: &ID2D1SolidColorBrush) {
         self.draw_card(target, brush, Rect::new(20.0, 62.0, WIN_W - 40.0, 328.0));
-        self.draw_brand_mark(target, brush, Rect::new((WIN_W - 52.0) * 0.5, 104.0, 52.0, 52.0));
+        self.draw_brand_mark(
+            target,
+            brush,
+            Rect::new((WIN_W - 52.0) * 0.5, 104.0, 52.0, 52.0),
+        );
         let heading = match self.mode {
             Mode::Install => "正在安装 Regis…",
             Mode::Uninstall => "正在卸载 Regis…",
@@ -1019,11 +1020,7 @@ impl WizardState {
         );
     }
 
-    fn draw_complete_page(
-        &self,
-        target: &ID2D1HwndRenderTarget,
-        brush: &ID2D1SolidColorBrush,
-    ) {
+    fn draw_complete_page(&self, target: &ID2D1HwndRenderTarget, brush: &ID2D1SolidColorBrush) {
         self.draw_card(target, brush, Rect::new(20.0, 62.0, WIN_W - 40.0, 328.0));
 
         // Green Fluent checkmark badge
@@ -1059,12 +1056,13 @@ impl WizardState {
         let (title, desc) = match self.mode {
             Mode::Install => (
                 "安装完成",
-                format!("Regis v{APP_VERSION} ({}) 已安装到\n{}", arch_label(), self.install_dir),
+                format!(
+                    "Regis v{APP_VERSION} ({}) 已安装到\n{}",
+                    arch_label(),
+                    self.install_dir
+                ),
             ),
-            Mode::Uninstall => (
-                "卸载完成",
-                "Regis 已从当前计算机干净移除。".to_string(),
-            ),
+            Mode::Uninstall => ("卸载完成", "Regis 已从当前计算机干净移除。".to_string()),
         };
         self.draw_text(
             target,
@@ -1159,12 +1157,7 @@ impl WizardState {
         );
     }
 
-    fn draw_card(
-        &self,
-        target: &ID2D1HwndRenderTarget,
-        brush: &ID2D1SolidColorBrush,
-        rect: Rect,
-    ) {
+    fn draw_card(&self, target: &ID2D1HwndRenderTarget, brush: &ID2D1SolidColorBrush, rect: Rect) {
         unsafe {
             brush.SetColor(&C_CARD.d2d());
             target.FillRoundedRectangle(&rect.rounded(8.0), brush);

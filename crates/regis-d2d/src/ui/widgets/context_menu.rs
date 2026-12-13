@@ -83,8 +83,12 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, bounds: Rect) -> Result<()> {
         for (index, entry) in entries.iter().enumerate() {
             match *entry {
                 ContextMenuEntry::Separator => {
-                    p.ctx
-                        .draw_hline(r.x + 8.0, r.right() - 8.0, y + SEP_H * 0.5, p.palette.div_soft);
+                    p.ctx.draw_hline(
+                        r.x + 8.0,
+                        r.right() - 8.0,
+                        y + SEP_H * 0.5,
+                        p.palette.div_soft,
+                    );
                     y += SEP_H;
                 }
                 ContextMenuEntry::Item {

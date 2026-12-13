@@ -6,7 +6,10 @@ use std::{
     io::{self, BufRead, BufReader, Read, Write},
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
     ptr,
-    sync::{Arc, atomic::{AtomicBool, Ordering}},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread::JoinHandle,
 };
 use windows_sys::Win32::{
@@ -164,11 +167,7 @@ fn peer_closed(error: &io::Error) -> bool {
     )
 }
 
-fn cancellation_result(
-    stopping: bool,
-    error: io::Error,
-    cleanup: io::Result<()>,
-) -> io::Error {
+fn cancellation_result(stopping: bool, error: io::Error, cleanup: io::Result<()>) -> io::Error {
     match cleanup {
         Ok(()) => error,
         // The peer can close just before our cancellation. The operation has
@@ -460,8 +459,12 @@ mod stop_tests {
             io::ErrorKind::Other,
         );
         assert_eq!(
-            cancellation_result(true, stop_error(), Err(io::ErrorKind::PermissionDenied.into()))
-                .kind(),
+            cancellation_result(
+                true,
+                stop_error(),
+                Err(io::ErrorKind::PermissionDenied.into())
+            )
+            .kind(),
             io::ErrorKind::Other,
         );
     }

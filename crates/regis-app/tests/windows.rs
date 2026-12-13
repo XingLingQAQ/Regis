@@ -243,11 +243,19 @@ fn real_win32_wow64_switch_and_hklm_privilege_gate() {
         std_app.dispatch(&mut std_state, UiCommand::ToggleMirrorWow64);
         assert!(std_state.view_32);
         assert!(std_state.key_load_error.is_none(), "{root} (32)");
-        assert!(std_state.toasts.is_empty(), "{root} (32): {:?}", std_state.toasts);
+        assert!(
+            std_state.toasts.is_empty(),
+            "{root} (32): {:?}",
+            std_state.toasts
+        );
         std_app.dispatch(&mut std_state, UiCommand::ToggleMirrorWow64);
         assert!(!std_state.view_32);
         assert!(std_state.key_load_error.is_none(), "{root} (64)");
-        assert!(std_state.toasts.is_empty(), "{root} (64): {:?}", std_state.toasts);
+        assert!(
+            std_state.toasts.is_empty(),
+            "{root} (64): {:?}",
+            std_state.toasts
+        );
     }
 
     // Admin privilege: HKEY_LOCAL_MACHINE is unlocked and expandable; switching 64<->32 on all roots has 0 errors.
@@ -281,10 +289,18 @@ fn real_win32_wow64_switch_and_hklm_privilege_gate() {
         assert!(admin_state.key_load_error.is_none(), "{root}");
         admin_app.dispatch(&mut admin_state, UiCommand::ToggleMirrorWow64);
         assert!(admin_state.key_load_error.is_none(), "{root} (32)");
-        assert!(admin_state.toasts.is_empty(), "{root} (32): {:?}", admin_state.toasts);
+        assert!(
+            admin_state.toasts.is_empty(),
+            "{root} (32): {:?}",
+            admin_state.toasts
+        );
         admin_app.dispatch(&mut admin_state, UiCommand::ToggleMirrorWow64);
         assert!(admin_state.key_load_error.is_none(), "{root} (64)");
-        assert!(admin_state.toasts.is_empty(), "{root} (64): {:?}", admin_state.toasts);
+        assert!(
+            admin_state.toasts.is_empty(),
+            "{root} (64): {:?}",
+            admin_state.toasts
+        );
     }
 }
 
@@ -348,7 +364,9 @@ fn elevated_session_banner_and_privilege_feedback_are_localized() {
     let banner = state.info_bar.as_ref().expect("elevated info bar");
     assert_eq!(
         banner.message,
-        format!("管理员会话：当前 HKCU 仍指向原用户（HKU\\{original_sid}），而非管理员账户的 HKCU。")
+        format!(
+            "管理员会话：当前 HKCU 仍指向原用户（HKU\\{original_sid}），而非管理员账户的 HKCU。"
+        )
     );
 
     app.dispatch(&mut state, UiCommand::SetPrivilege(PrivilegeLevel::Admin));
@@ -363,7 +381,10 @@ fn elevated_session_banner_and_privilege_feedback_are_localized() {
     );
 
     state.toasts.clear();
-    app.dispatch(&mut state, UiCommand::SetPrivilege(PrivilegeLevel::Standard));
+    app.dispatch(
+        &mut state,
+        UiCommand::SetPrivilege(PrivilegeLevel::Standard),
+    );
     assert!(
         state
             .toasts

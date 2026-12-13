@@ -375,14 +375,12 @@ fn diagnostic_tools_are_independent_in_navbar_and_status_bar() -> Result<()> {
     assert!(regions.iter().any(|h| h.target == HitTarget::RunLinter));
     assert!(regions.iter().any(|h| h.target == HitTarget::RunBloat));
     assert!(regions.iter().any(|h| h.target == HitTarget::Snapshot));
-    assert!(
-        !regions
-            .iter()
-            .any(|h| matches!(&h.target, HitTarget::Disabled(inner) if matches!(
-                inner.as_ref(),
-                HitTarget::RunLinter | HitTarget::RunBloat | HitTarget::Snapshot
-            )))
-    );
+    assert!(!regions.iter().any(
+        |h| matches!(&h.target, HitTarget::Disabled(inner) if matches!(
+            inner.as_ref(),
+            HitTarget::RunLinter | HitTarget::RunBloat | HitTarget::Snapshot
+        ))
+    ));
 
     // 2. Start Bloat and Snapshot while Linter is still busy.
     view.activate(HitTarget::RunBloat);

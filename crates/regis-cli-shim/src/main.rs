@@ -12,11 +12,10 @@ mod win {
             Environment::GetCommandLineW,
             LibraryLoader::GetModuleFileNameW,
             Threading::{
-                CreateProcessW, ExitProcess, GetExitCodeProcess, INFINITE, PROCESS_INFORMATION,
-                STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW, WaitForSingleObject,
-                DeleteProcThreadAttributeList, InitializeProcThreadAttributeList,
-                UpdateProcThreadAttribute, EXTENDED_STARTUPINFO_PRESENT,
-                PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
+                ExitProcess, GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION, STARTF_USESTDHANDLES,
+                STARTUPINFOEXW, STARTUPINFOW, UpdateProcThreadAttribute, WaitForSingleObject,
             },
         },
     };
@@ -54,7 +53,9 @@ mod win {
             if handle.is_null() || handle == (-1isize as _) || handles[..count].contains(&handle) {
                 continue;
             }
-            if unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) } == 0 {
+            if unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) }
+                == 0
+            {
                 return unsafe { GetLastError() };
             }
             handles[count] = handle;
@@ -87,16 +88,24 @@ mod win {
             }
             startup.lpAttributeList = attrs.as_mut_ptr().cast();
             startup.StartupInfo.cb = core::mem::size_of::<STARTUPINFOEXW>() as u32;
-            if unsafe { InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &mut size) } == 0 {
+            if unsafe {
+                InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &mut size)
+            } == 0
+            {
                 return unsafe { GetLastError() };
             }
             if unsafe {
                 UpdateProcThreadAttribute(
-                    startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
-                    handles.as_ptr().cast(), core::mem::size_of_val(&handles[..count]),
-                    null_mut(), null(),
+                    startup.lpAttributeList,
+                    0,
+                    PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
+                    handles.as_ptr().cast(),
+                    core::mem::size_of_val(&handles[..count]),
+                    null_mut(),
+                    null(),
                 )
-            } == 0 {
+            } == 0
+            {
                 let error = unsafe { GetLastError() };
                 unsafe { DeleteProcThreadAttributeList(startup.lpAttributeList) };
                 return error;
@@ -106,9 +115,16 @@ mod win {
         // Both the allowlist and attribute storage stay live through creation.
         let created = unsafe {
             CreateProcessW(
-                executable.as_ptr(), command.as_mut_ptr(), null(), null(),
-                (count != 0) as i32, flags, null(), null(),
-                &startup.StartupInfo, &mut child,
+                executable.as_ptr(),
+                command.as_mut_ptr(),
+                null(),
+                null(),
+                (count != 0) as i32,
+                flags,
+                null(),
+                null(),
+                &startup.StartupInfo,
+                &mut child,
             )
         };
         let error = unsafe { GetLastError() };

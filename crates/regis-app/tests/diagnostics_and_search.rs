@@ -256,7 +256,9 @@ fn key_load_errors_distinguish_not_found_and_access_denied() {
         &mut state,
         UiCommand::Navigate(r"HKCU\Software\Fixture\Missing".into()),
     );
-    wait_until(&mut app, &mut state, |s| s.values_state != LoadState::Loading);
+    wait_until(&mut app, &mut state, |s| {
+        s.values_state != LoadState::Loading
+    });
     assert!(matches!(
         state.effective_key_load_error(),
         Some(KeyLoadError::NotFound(_))
@@ -266,7 +268,9 @@ fn key_load_errors_distinguish_not_found_and_access_denied() {
         &mut state,
         UiCommand::Navigate(r"HKCU\Software\Fixture\Secret".into()),
     );
-    wait_until(&mut app, &mut state, |s| s.values_state != LoadState::Loading);
+    wait_until(&mut app, &mut state, |s| {
+        s.values_state != LoadState::Loading
+    });
     assert!(matches!(
         state.effective_key_load_error(),
         Some(KeyLoadError::AccessDenied(_))
@@ -303,7 +307,9 @@ fn inline_search_tracks_key_results_and_stop_search_finishes_cleanly() {
         }),
     );
     assert!(!state.dock_open);
-    wait_until(&mut app, &mut state, |s| s.search_state != LoadState::Loading);
+    wait_until(&mut app, &mut state, |s| {
+        s.search_state != LoadState::Loading
+    });
     assert_eq!(state.search_state, LoadState::Ready);
     assert_eq!(state.search_results.len(), 1);
     assert!(state.search_key_results.contains(&0));

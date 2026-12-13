@@ -392,9 +392,10 @@ pub fn find_fallback_exe(
     // 2. Prefer an executable whose stem matches the normalized display name.
     let norm_name = normalize_token(display_name);
     if !norm_name.is_empty() {
-        if let Some((_, _, path)) = exe_candidates.iter().find(|(_, stem, _)| {
-            !is_skipped_exe_stem(stem) && normalize_token(stem) == norm_name
-        }) {
+        if let Some((_, _, path)) = exe_candidates
+            .iter()
+            .find(|(_, stem, _)| !is_skipped_exe_stem(stem) && normalize_token(stem) == norm_name)
+        {
             return Some(path.clone());
         }
         if let Some((_, _, path)) = exe_candidates.iter().find(|(_, stem, _)| {
@@ -444,8 +445,7 @@ fn collect_install_candidates(
     exe_out: &mut Vec<(usize, String, PathBuf)>,
     ico_out: &mut Vec<(usize, String, PathBuf)>,
 ) {
-    if depth > MAX_INSTALL_SEARCH_DEPTH
-        || exe_out.len() + ico_out.len() >= MAX_INSTALL_DIR_ENTRIES
+    if depth > MAX_INSTALL_SEARCH_DEPTH || exe_out.len() + ico_out.len() >= MAX_INSTALL_DIR_ENTRIES
     {
         return;
     }
@@ -628,7 +628,10 @@ fn candidate_exe_filenames(entry: &AppEntry) -> Vec<String> {
         if stem.is_empty() || is_skipped_exe_stem(&stem) {
             return;
         }
-        if !out.iter().any(|existing: &String| existing.eq_ignore_ascii_case(&with_ext)) {
+        if !out
+            .iter()
+            .any(|existing: &String| existing.eq_ignore_ascii_case(&with_ext))
+        {
             out.push(with_ext);
         }
     };
@@ -899,8 +902,8 @@ mod win32 {
     use std::os::windows::ffi::OsStrExt;
     use std::ptr;
     use windows_sys::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
-        DeleteDC, DeleteObject, GetDC, GetDIBits, GetObjectW, HDC, HGDIOBJ, ReleaseDC,
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
+        DeleteObject, GetDC, GetDIBits, GetObjectW, HDC, HGDIOBJ, ReleaseDC,
     };
     use windows_sys::Win32::System::Environment::ExpandEnvironmentStringsW;
     use windows_sys::Win32::UI::Shell::{
@@ -1447,7 +1450,9 @@ mod tests {
             "Uninstall",
             "Android Studio",
         ] {
-            prefix = prefix.join(&seg.encode_utf16().collect::<Vec<u16>>()).unwrap();
+            prefix = prefix
+                .join(&seg.encode_utf16().collect::<Vec<u16>>())
+                .unwrap();
             let _ = backend.create_key(&prefix);
         }
         let key = prefix;

@@ -115,8 +115,8 @@ mod tests {
 
     #[test]
     fn silent_uninstall_with_data_cleanup() {
-        let args = CliArgs::parse(["uninstall.exe", "--uninstall", "--silent", "--remove-data"])
-            .unwrap();
+        let args =
+            CliArgs::parse(["uninstall.exe", "--uninstall", "--silent", "--remove-data"]).unwrap();
         assert!(args.uninstall);
         assert!(args.silent);
         assert!(args.remove_data);

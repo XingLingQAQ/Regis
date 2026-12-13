@@ -355,17 +355,19 @@ mod tests {
 
     #[test]
     fn all_design_font_glyphs_have_a_mapping() {
-        let html = include_str!("../../../design/regis-a-mica.html");
-        for tail in html.split("&#x").skip(1) {
-            let hex = tail.split(';').next().unwrap();
-            let code = u32::from_str_radix(hex, 16).unwrap();
-            if (0xe000..=0xf8ff).contains(&code) {
-                let glyph = char::from_u32(code).unwrap();
-                assert!(
-                    IconKind::ALL.iter().any(|i| i.glyph() == Some(glyph)),
-                    "{hex}"
-                );
-            }
+        const DESIGN_GLYPHS: &[u32] = &[
+            0xE70D, 0xE70E, 0xE70F, 0xE710, 0xE711, 0xE712, 0xE713, 0xE718, 0xE71B, 0xE71C, 0xE721,
+            0xE72A, 0xE72B, 0xE72C, 0xE72E, 0xE734, 0xE735, 0xE738, 0xE73E, 0xE74A, 0xE74D, 0xE76C,
+            0xE783, 0xE785, 0xE7C8, 0xE7EF, 0xE81C, 0xE838, 0xE8A5, 0xE8AB, 0xE8AC, 0xE8B7, 0xE8BB,
+            0xE8C8, 0xE8D7, 0xE8DA, 0xE90F, 0xE921, 0xE922, 0xE930, 0xE943, 0xE968, 0xE99A, 0xE9CE,
+            0xEA18, 0xEDE1,
+        ];
+        for &code in DESIGN_GLYPHS {
+            let glyph = char::from_u32(code).unwrap();
+            assert!(
+                IconKind::ALL.iter().any(|i| i.glyph() == Some(glyph)),
+                "{code:04X}"
+            );
         }
         assert_eq!(IconKind::BrandMark.glyph(), None);
     }

@@ -91,13 +91,7 @@ fn json_snapshot_diff_accepts_leading_whitespace() {
 
 #[test]
 fn flags_preserve_native_file_names_and_elevation_state() {
-    let parsed = parse([
-        "--original-sid",
-        SID,
-        "--tab",
-        r"HKU\S-1-5-18\Software",
-    ])
-    .unwrap();
+    let parsed = parse(["--original-sid", SID, "--tab", r"HKU\S-1-5-18\Software"]).unwrap();
     let Command::Gui(options) = parsed.command else {
         panic!()
     };

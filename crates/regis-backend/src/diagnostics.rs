@@ -3,9 +3,9 @@ mod bloat;
 mod dead_reference;
 mod registry_index;
 mod registry_index_db;
+pub use crate::traversal::SkippedScanEntry;
 pub use app_footprint::{AppCatalog, AppFootprintCollector, AppScanRoots};
 pub use bloat::{BloatAnalyzer, BloatEntry, BloatScanReport};
-pub use crate::traversal::SkippedScanEntry;
 pub use dead_reference::{
     DeadReference, DeadReferenceLinter, DeadReferenceScanReport, DeadReferenceStatus, FileStatus,
     HostEnvironment, ReferenceEnvironment, ResolvedFileTarget, classify_local_value_target,

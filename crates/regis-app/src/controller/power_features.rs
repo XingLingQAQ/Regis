@@ -316,8 +316,10 @@ impl AppController<'_> {
             return Err(RegError::InvalidPath("不能复制根配置单元".into()).into());
         }
         let canonical = self.backend.resolve(&reg_path)?;
-        let captured =
-            regis_core::RegBackend::capture(self.router.as_ref(), std::slice::from_ref(&canonical))?;
+        let captured = regis_core::RegBackend::capture(
+            self.router.as_ref(),
+            std::slice::from_ref(&canonical),
+        )?;
         let key_count = captured.keys.len();
         let val_count: usize = captured.keys.iter().map(|k| k.values.len()).sum();
         let leaf = reg_path.leaf().to_owned();
@@ -393,7 +395,8 @@ impl AppController<'_> {
                     let units: Vec<u16> = cand.encode_utf16().collect();
                     existing.contains(&canonical_fold(&units))
                 });
-                let dest_root = target_canonical.join(&dest_leaf.encode_utf16().collect::<Vec<_>>())?;
+                let dest_root =
+                    target_canonical.join(&dest_leaf.encode_utf16().collect::<Vec<_>>())?;
                 let mut ops = Vec::new();
                 // captured.keys is canonically sorted parent-before-child.
                 for key_img in &captured.keys {

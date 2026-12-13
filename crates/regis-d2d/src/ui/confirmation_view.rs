@@ -58,8 +58,19 @@ fn content(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         p.palette.tx,
     )?;
     let critical = tier == RiskTier::T0;
-    let controls = if critical { 100.0 } else if tier == RiskTier::T1 { 36.0 } else { 0.0 };
-    let list = Rect::new(r.x, r.y + 36.0, r.width, (r.height - 36.0 - controls).max(1.0));
+    let controls = if critical {
+        100.0
+    } else if tier == RiskTier::T1 {
+        36.0
+    } else {
+        0.0
+    };
+    let list = Rect::new(
+        r.x,
+        r.y + 36.0,
+        r.width,
+        (r.height - 36.0 - controls).max(1.0),
+    );
     let name = guard.path.rsplit('\\').next().unwrap_or_default();
     let mut intro = format!("目标：{}\n{}", guard.path, guard.detail);
     if critical {

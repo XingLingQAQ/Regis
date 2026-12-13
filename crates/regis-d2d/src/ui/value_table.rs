@@ -265,8 +265,8 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
                     body.width,
                     32.0,
                 );
-                let selected = p.state.selected_value == Some(i)
-                    || p.state.checked_values.contains(&i);
+                let selected =
+                    p.state.selected_value == Some(i) || p.state.checked_values.contains(&i);
                 let contrast_selected = selected
                     && !p.state.conflicts.contains(&v.value.name)
                     && p.state.theme_mode == crate::theme::ThemeMode::HighContrast;

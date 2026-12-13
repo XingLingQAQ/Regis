@@ -275,7 +275,9 @@ fn draw_index_progress_banner(p: &mut Painter<'_, '_>, banner: Rect) -> Result<(
     if track.width > 0.0 {
         let progress = p.state.app_filter.index_progress;
         if progress > 0.0 {
-            let fill_w = (track.width * progress.clamp(0.0, 1.0)).max(6.0).min(track.width);
+            let fill_w = (track.width * progress.clamp(0.0, 1.0))
+                .max(6.0)
+                .min(track.width);
             p.ctx.fill_rounded_rect(
                 Rect::new(track.x, track.y, fill_w, track.height),
                 1.5,
@@ -306,7 +308,12 @@ fn draw_header(p: &mut Painter<'_, '_>, header: Rect) -> Result<()> {
     let export_w = 112.0;
     let can_export = p.state.app_filter.can_export_hits();
 
-    let refresh_rect = Rect::new(header.right() - pad - refresh_w, header.y + 12.0, refresh_w, 30.0);
+    let refresh_rect = Rect::new(
+        header.right() - pad - refresh_w,
+        header.y + 12.0,
+        refresh_w,
+        30.0,
+    );
     p.icon_label_button(
         refresh_rect,
         IconKind::Refresh,
@@ -335,7 +342,9 @@ fn draw_header(p: &mut Painter<'_, '_>, header: Rect) -> Result<()> {
 
     if !p.state.app_filter.index_in_progress {
         let freshness = p.state.app_filter.freshness_label();
-        let fw = p.width(&freshness, FontStyle::Sans(11.0))?.min(export_w + refresh_w + 8.0);
+        let fw = p
+            .width(&freshness, FontStyle::Sans(11.0))?
+            .min(export_w + refresh_w + 8.0);
         p.text(
             &freshness,
             Rect::new(header.right() - pad - fw, header.y + 46.0, fw, 18.0),
@@ -357,7 +366,9 @@ fn draw_header(p: &mut Painter<'_, '_>, header: Rect) -> Result<()> {
         }
         let title_x = header.x + pad + 34.0;
         let header_text_w = (export_rect.x - title_x - 12.0).max(0.0);
-        let name_w = p.width(&app.name, FontStyle::Semibold(15.0))?.min(header_text_w);
+        let name_w = p
+            .width(&app.name, FontStyle::Semibold(15.0))?
+            .min(header_text_w);
         p.text(
             &app.name,
             Rect::new(title_x, header.y + 12.0, name_w, 26.0),
@@ -484,9 +495,7 @@ fn draw_results(p: &mut Painter<'_, '_>, list: Rect) -> Result<()> {
             let has_selection = p.state.app_filter.selected_app_entry().is_some()
                 || !p.state.app_filter.hits.is_empty();
             let detail = if hidden_inferred > 0 {
-                format!(
-                    "已隐藏 {hidden_inferred} 项推测关联（点击「含推测关联」查看）"
-                )
+                format!("已隐藏 {hidden_inferred} 项推测关联（点击「含推测关联」查看）")
             } else if has_selection {
                 "尝试切换分类、勾选“含推测关联”或清空关键词筛选。".to_owned()
             } else {
@@ -586,8 +595,12 @@ fn draw_results(p: &mut Painter<'_, '_>, list: Rect) -> Result<()> {
                     p.palette.tx2
                 },
             )?;
-            p.ctx
-                .draw_hline(row.x + 8.0, row.right() - 8.0, row.bottom() + 2.0, p.palette.div_soft);
+            p.ctx.draw_hline(
+                row.x + 8.0,
+                row.right() - 8.0,
+                row.bottom() + 2.0,
+                p.palette.div_soft,
+            );
             p.hit(row.inset(Insets::uniform(0.0)), target);
         }
 
@@ -613,9 +626,8 @@ fn draw_results(p: &mut Painter<'_, '_>, list: Rect) -> Result<()> {
             );
             let icon_rect = Rect::new(hint_rect.x + 10.0, hint_rect.center().y - 7.0, 14.0, 14.0);
             p.ctx.draw_icon(IconKind::Info, icon_rect, p.palette.ac)?;
-            let hint_text = format!(
-                "已隐藏 {hidden_inferred} 项推测关联（点击「含推测关联」查看）"
-            );
+            let hint_text =
+                format!("已隐藏 {hidden_inferred} 项推测关联（点击「含推测关联」查看）");
             p.text(
                 &hint_text,
                 Rect::new(
@@ -625,11 +637,7 @@ fn draw_results(p: &mut Painter<'_, '_>, list: Rect) -> Result<()> {
                     20.0,
                 ),
                 FontStyle::Sans(12.0),
-                if hovered {
-                    p.palette.ac
-                } else {
-                    p.palette.tx2
-                },
+                if hovered { p.palette.ac } else { p.palette.tx2 },
             )?;
             p.hit(hint_rect, target);
         }

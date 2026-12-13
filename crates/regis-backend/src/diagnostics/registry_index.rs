@@ -1403,9 +1403,8 @@ fn scan_software_config(
         };
         let vendor_total = vendors.len().max(1);
         for (vendor_idx, vendor_units) in vendors.into_iter().enumerate() {
-            state.set_task_progress(
-                (pass_idx * 480 + (vendor_idx + 1) * 480 / vendor_total) as u32,
-            );
+            state
+                .set_task_progress((pass_idx * 480 + (vendor_idx + 1) * 480 / vendor_total) as u32);
             check_cancel(cancel, cancel_token)?;
             let vendor_name = escape_utf16(&vendor_units);
             if vendor_name.eq_ignore_ascii_case("Classes")

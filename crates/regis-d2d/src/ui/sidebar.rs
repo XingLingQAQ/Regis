@@ -69,7 +69,12 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
     p.ctx.fill_rect(r, p.palette.base);
     let (seg_bar, r) = r.split_top(38.0);
     p.segmented_tabs(
-        Rect::new(seg_bar.x + 8.0, seg_bar.y + 6.0, (seg_bar.width - 16.0).max(0.0), 28.0),
+        Rect::new(
+            seg_bar.x + 8.0,
+            seg_bar.y + 6.0,
+            (seg_bar.width - 16.0).max(0.0),
+            28.0,
+        ),
         &["注册表树", "按应用"],
         usize::from(p.state.sidebar_mode == SidebarMode::ByApp),
         false,
@@ -88,8 +93,14 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
     p.hit(heading, HitTarget::ToggleBookmarks);
     p.focus_ring(heading, &HitTarget::ToggleBookmarks);
     p.text(
-        if p.state.bookmarks_collapsed { "▸ 书签" } else { "▾ 书签" },
-        heading, FontStyle::Semibold(12.0), p.palette.tx2,
+        if p.state.bookmarks_collapsed {
+            "▸ 书签"
+        } else {
+            "▾ 书签"
+        },
+        heading,
+        FontStyle::Semibold(12.0),
+        p.palette.tx2,
     )?;
     p.icon_button(
         Rect::new(r.right() - 36.0, r.y + 8.0, 26.0, 26.0),
@@ -124,19 +135,31 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
             p.ctx.draw_icon(
                 IconKind::StarFilled,
                 Rect::new(row.x + 8.0, row.y + 9.0, 14.0, 14.0),
-                if selected { p.selected_ink(p.palette.tx2) } else { p.palette.tx3 },
+                if selected {
+                    p.selected_ink(p.palette.tx2)
+                } else {
+                    p.palette.tx3
+                },
             )?;
             p.text(
                 &b.label,
                 Rect::new(row.x + 32.0, row.y, row.width - 78.0, 32.0),
                 FontStyle::Sans(13.0),
-                if selected { p.selected_ink(p.palette.tx) } else { p.palette.tx },
+                if selected {
+                    p.selected_ink(p.palette.tx)
+                } else {
+                    p.palette.tx
+                },
             )?;
             p.text(
                 super::presentation::hive_label(&b.path),
                 Rect::new(row.right() - 40.0, row.y, 36.0, 32.0),
                 FontStyle::MonoSemibold(10.0),
-                if selected { p.selected_ink(p.palette.tx2) } else { p.palette.tx3 },
+                if selected {
+                    p.selected_ink(p.palette.tx2)
+                } else {
+                    p.palette.tx3
+                },
             )?;
             p.hit(row, HitTarget::Bookmark(i));
         }
@@ -172,14 +195,7 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
         p.clipped(tree, |p| {
             if rows.is_empty() {
                 let (title, hint) = tree_empty_message(&p.state.tree_filter);
-                return super::empty_state::draw(
-                    p,
-                    tree,
-                    IconKind::Folder,
-                    title,
-                    hint,
-                    None,
-                );
+                return super::empty_state::draw(p, tree, IconKind::Folder, title, hint, None);
             }
             for pos in row_range(rows.len(), offset, tree.height, 30.0) {
                 let i = rows[pos];

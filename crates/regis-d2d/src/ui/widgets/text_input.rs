@@ -209,7 +209,11 @@ pub fn text_rect(rect: crate::Rect, focus: TextFocus) -> crate::Rect {
         | TextFocus::AppResultFilter => 25.0,
         _ => 10.0,
     };
-    let trailing = if focus == TextFocus::Search { 32.0 } else { 10.0 };
+    let trailing = if focus == TextFocus::Search {
+        32.0
+    } else {
+        10.0
+    };
     rect.inset(crate::Insets::new(pad, 4.0, trailing, 4.0))
 }
 #[cfg(windows)]
@@ -308,13 +312,22 @@ impl TextHistory {
                     let end = text[caret..].find('\n').map_or(text.len(), |i| caret + i);
                     let column = text[start..caret].chars().count();
                     let in_line = |line: usize| {
-                        let target = text[line..].split('\n').next().unwrap_or_default().trim_end_matches('\r');
-                        line + target.char_indices().nth(column).map_or(target.len(), |(i, _)| i)
+                        let target = text[line..]
+                            .split('\n')
+                            .next()
+                            .unwrap_or_default()
+                            .trim_end_matches('\r');
+                        line + target
+                            .char_indices()
+                            .nth(column)
+                            .map_or(target.len(), |(i, _)| i)
                     };
                     let next = match key {
                         0x24 => start,
                         0x23 => start + text[start..end].trim_end_matches('\r').len(),
-                        0x26 if start > 0 => in_line(text[..start - 1].rfind('\n').map_or(0, |i| i + 1)),
+                        0x26 if start > 0 => {
+                            in_line(text[..start - 1].rfind('\n').map_or(0, |i| i + 1))
+                        }
                         0x28 if end < text.len() => in_line(end + 1),
                         _ => caret,
                     };

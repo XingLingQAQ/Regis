@@ -64,14 +64,44 @@ pub(crate) fn draw(p: &mut Painter<'_, '_>, r: Rect, modal: ActiveModal) -> Resu
         ActiveModal::NewItem(kind) => {
             let is_multi = p.state.new_type == RegType::MultiSz;
             let required = match kind {
-                NewItemKind::Key => if is_multi { 472.0 } else { 436.0 },
-                NewItemKind::Value => if is_multi { 380.0 } else { 344.0 },
+                NewItemKind::Key => {
+                    if is_multi {
+                        472.0
+                    } else {
+                        436.0
+                    }
+                }
+                NewItemKind::Value => {
+                    if is_multi {
+                        380.0
+                    } else {
+                        344.0
+                    }
+                }
                 _ => 110.0,
             };
-            let (notice, viewport) = body.split_bottom(if p.state.form_error.is_some() { 42.0 } else { 0.0 });
-            let offset = p.scroll(viewport, ScrollArea::Overlay, p.state.overlay_scroll, required);
+            let (notice, viewport) = body.split_bottom(if p.state.form_error.is_some() {
+                42.0
+            } else {
+                0.0
+            });
+            let offset = p.scroll(
+                viewport,
+                ScrollArea::Overlay,
+                p.state.overlay_scroll,
+                required,
+            );
             p.clipped(viewport, |p| {
-                new_item(p, Rect::new(viewport.x, viewport.y - offset, viewport.width - 10.0, required), kind)
+                new_item(
+                    p,
+                    Rect::new(
+                        viewport.x,
+                        viewport.y - offset,
+                        viewport.width - 10.0,
+                        required,
+                    ),
+                    kind,
+                )
             })?;
             if let Some(error) = &p.state.form_error {
                 p.wrapped(error, notice, FontStyle::Sans(11.5), p.palette.bad)?;
@@ -117,7 +147,11 @@ fn draw_footer(p: &mut Painter<'_, '_>, foot: Rect, footer: Footer) -> Result<()
         Footer::Export => (
             "导出文件",
             HitTarget::ExportSubmit,
-            if p.state.export_preview.is_empty() { ButtonStyle::Disabled } else { ButtonStyle::Primary },
+            if p.state.export_preview.is_empty() {
+                ButtonStyle::Disabled
+            } else {
+                ButtonStyle::Primary
+            },
             Some(("复制内容", HitTarget::ExportCopy)),
         ),
         Footer::FindReplace => (
@@ -157,7 +191,12 @@ fn draw_footer(p: &mut Painter<'_, '_>, foot: Rect, footer: Footer) -> Result<()
             Some(("取消", HitTarget::CloseOverlay)),
         ),
         Footer::Done => ("完成", HitTarget::CloseOverlay, ButtonStyle::Primary, None),
-        Footer::Privilege => ("完成", HitTarget::ConfirmPrivilege, ButtonStyle::Primary, None),
+        Footer::Privilege => (
+            "完成",
+            HitTarget::ConfirmPrivilege,
+            ButtonStyle::Primary,
+            None,
+        ),
     };
 
     let btn_y = foot.y + 11.0;
@@ -283,12 +322,7 @@ fn find_replace(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
     let list_top = chip_y + 34.0;
     p.ctx
         .draw_hline(r.x, r.right(), list_top - 4.0, p.palette.div_soft);
-    let list = Rect::new(
-        r.x,
-        list_top,
-        r.width,
-        (r.bottom() - list_top).max(0.0),
-    );
+    let list = Rect::new(r.x, list_top, r.width, (r.bottom() - list_top).max(0.0));
     let item_h = 74.0;
     let offset = p.scroll(
         list,
@@ -334,7 +368,12 @@ fn find_replace(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
             let header = format!("{}  ·  {}", name, item.path);
             p.text(
                 &header,
-                Rect::new(card.x + 10.0, card.y + 5.0, (card.width - bw - 26.0).max(0.0), 19.0),
+                Rect::new(
+                    card.x + 10.0,
+                    card.y + 5.0,
+                    (card.width - bw - 26.0).max(0.0),
+                    19.0,
+                ),
                 FontStyle::Semibold(11.5),
                 p.palette.tx,
             )?;
@@ -494,7 +533,11 @@ fn new_item(p: &mut Painter<'_, '_>, r: Rect, kind: NewItemKind) -> Result<()> {
         TextFocus::NewName,
     )?;
 
-    let data_height = if p.state.new_type == RegType::MultiSz { 70.0 } else { 34.0 };
+    let data_height = if p.state.new_type == RegType::MultiSz {
+        70.0
+    } else {
+        34.0
+    };
     match kind {
         NewItemKind::Value => {
             p.text(
@@ -518,7 +561,8 @@ fn new_item(p: &mut Painter<'_, '_>, r: Rect, kind: NewItemKind) -> Result<()> {
             )?;
         }
         NewItemKind::Key => {
-            p.ctx.draw_hline(r.x, r.right(), r.y + 114.0, p.palette.div_soft);
+            p.ctx
+                .draw_hline(r.x, r.right(), r.y + 114.0, p.palette.div_soft);
             p.text(
                 "初始值（名称和数据都留空则不创建）",
                 Rect::new(r.x, r.y + 124.0, r.width, 20.0),
@@ -792,11 +836,7 @@ fn privilege(p: &mut Painter<'_, '_>, r: Rect) -> Result<()> {
 
         let icon_tile = Rect::new(card.x + 12.0, card.y + 16.0, 28.0, 28.0);
         let (tile_bg, tile_border, icon_color) = if selected {
-            (
-                p.palette.card,
-                p.palette.ac.with_alpha(0.32),
-                p.palette.ac,
-            )
+            (p.palette.card, p.palette.ac.with_alpha(0.32), p.palette.ac)
         } else {
             (p.palette.layer2, p.palette.div_soft, p.palette.tx2)
         };

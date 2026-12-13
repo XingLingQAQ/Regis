@@ -270,25 +270,39 @@ fn menu_gestures_are_owned_by_view_and_never_apply_an_unconfirmed_edit() {
     use regis_d2d::{D2dResources, Point, RenderSurface, Size, window::MouseButton};
 
     fn center(host: &RegisAppHost<'_>, target: HitTarget) -> Point {
-        host.view.hit_map().regions().iter().rev()
+        host.view
+            .hit_map()
+            .regions()
+            .iter()
+            .rev()
             .find(|region| region.target == target)
-            .unwrap_or_else(|| panic!("missing target: {target:?}")).rect.center()
+            .unwrap_or_else(|| panic!("missing target: {target:?}"))
+            .rect
+            .center()
     }
     fn down(host: &mut RegisAppHost<'_>, position: Point, button: MouseButton) {
-        host.on_event(InputEvent::MouseDown { position, button, modifiers: Modifiers::default() });
+        host.on_event(InputEvent::MouseDown {
+            position,
+            button,
+            modifiers: Modifiers::default(),
+        });
     }
     fn up(host: &mut RegisAppHost<'_>, position: Point) {
         host.on_event(InputEvent::MouseUp {
-            position, button: MouseButton::Left, modifiers: Modifiers::default(),
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
         });
     }
     let resources = D2dResources::new().unwrap();
     let mut surface = RenderSurface::offscreen(&resources, 1440, 900, 96.).unwrap();
     let mut render = |host: &mut RegisAppHost<'_>| {
-        surface.draw(|ctx| {
-            host.paint(ctx, Size::new(1440., 900.));
-            Ok(())
-        }).unwrap();
+        surface
+            .draw(|ctx| {
+                host.paint(ctx, Size::new(1440., 900.));
+                Ok(())
+            })
+            .unwrap();
     };
     for tree in [false, true] {
         for mode in ["disabled", "pointer", "keyboard"] {
@@ -307,11 +321,19 @@ fn menu_gestures_are_owned_by_view_and_never_apply_an_unconfirmed_edit() {
             }
             render(&mut host);
             let original = fixture.memory.list_values(&path()).unwrap();
-            let row = if tree { HitTarget::Tree(0) } else { HitTarget::Value(0) };
+            let row = if tree {
+                HitTarget::Tree(0)
+            } else {
+                HitTarget::Value(0)
+            };
             let point = center(&host, row);
             down(&mut host, point, MouseButton::Right);
             render(&mut host);
-            let action = if tree { ContextAction::Delete } else { ContextAction::RenameValue };
+            let action = if tree {
+                ContextAction::Delete
+            } else {
+                ContextAction::RenameValue
+            };
             let target = HitTarget::Context(action);
             if mode == "disabled" {
                 let point = center(&host, HitTarget::Disabled(Box::new(target)));
@@ -320,11 +342,14 @@ fn menu_gestures_are_owned_by_view_and_never_apply_an_unconfirmed_edit() {
                 assert!(host.view.state.active_modal.is_none());
             } else {
                 let point = center(&host, target);
-                let other = center(&host, HitTarget::Context(if tree {
-                    ContextAction::CopyPath
-                } else {
-                    ContextAction::CopyName
-                }));
+                let other = center(
+                    &host,
+                    HitTarget::Context(if tree {
+                        ContextAction::CopyPath
+                    } else {
+                        ContextAction::CopyName
+                    }),
+                );
                 up(&mut host, point);
                 down(&mut host, other, MouseButton::Left);
                 up(&mut host, point);
@@ -353,11 +378,14 @@ fn menu_gestures_are_owned_by_view_and_never_apply_an_unconfirmed_edit() {
                 }
                 assert!(host.view.pressed_target().is_none());
                 assert!(host.view.state.context_menu.is_none());
-                assert_eq!(host.view.state.active_modal, Some(if tree {
-                    ActiveModal::DangerGuard
-                } else {
-                    ActiveModal::NewItem(NewItemKind::RenameValue)
-                }));
+                assert_eq!(
+                    host.view.state.active_modal,
+                    Some(if tree {
+                        ActiveModal::DangerGuard
+                    } else {
+                        ActiveModal::NewItem(NewItemKind::RenameValue)
+                    })
+                );
             }
             assert_eq!(fixture.memory.list_values(&path()).unwrap(), original);
             assert!(host.controller.writes.pipeline.history().is_empty());

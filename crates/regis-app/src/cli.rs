@@ -400,10 +400,11 @@ pub fn apply_document_ids(
             if !std::io::stdin().is_terminal() {
                 context.origin = Origin::Ai;
             }
-            let id =
-                session
-                    .pipeline
-                    .execute_if_unchanged(operation.clone().into(), &context, &expected)?;
+            let id = session.pipeline.execute_if_unchanged(
+                operation.clone().into(),
+                &context,
+                &expected,
+            )?;
             ids.push(id);
             session.redo.clear();
             crate::import::advance(&mut baseline, &session.pipeline.history().get(id)?.after)?;

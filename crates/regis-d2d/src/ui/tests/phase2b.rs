@@ -38,7 +38,10 @@ fn t1_cancel_does_not_suppress_future_confirmation() {
     let mut edit = sample::workspace();
     risk(&mut edit, RiskTier::T1);
     edit.activate(HitTarget::ToggleBit(0));
-    assert!(matches!(edit.activate(HitTarget::ApplyEdit).as_slice(), [UiCommand::ApplyValueEdit { .. }]));
+    assert!(matches!(
+        edit.activate(HitTarget::ApplyEdit).as_slice(),
+        [UiCommand::ApplyValueEdit { .. }]
+    ));
     assert!(edit.inspector_draft.as_ref().unwrap().submitting);
     assert!(edit.active_modal.is_none());
 }

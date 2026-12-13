@@ -553,12 +553,8 @@ fn handle_message(
                     .borrow()
                     .iter()
                     .any(|rect| rect.contains(position));
-            let code = chrome_hit_test_with_interactive(
-                position,
-                size,
-                maximized,
-                titlebar_interactive,
-            );
+            let code =
+                chrome_hit_test_with_interactive(position, size, maximized, titlebar_interactive);
             return Ok(LRESULT(code as isize));
         }
         WM_GETMINMAXINFO => {
@@ -569,7 +565,9 @@ fn handle_message(
                 cbSize: size_of::<MONITORINFO>() as u32,
                 ..Default::default()
             };
-            let work = unsafe { GetMonitorInfoW(monitor, &mut mi) }.as_bool().then_some(mi.rcWork);
+            let work = unsafe { GetMonitorInfoW(monitor, &mut mi) }
+                .as_bool()
+                .then_some(mi.rcWork);
             info.ptMinTrackSize = minimum_tracking_size(dpi, work);
             return Ok(LRESULT(0));
         }
@@ -739,9 +737,7 @@ fn handle_message(
             bridge.push(Message::Settings);
             bridge.push(Message::Rebuild);
         }
-        WM_SETCURSOR
-            if lparam.0 as u16 as u32 == HTCLIENT || unsafe { GetCapture() } == hwnd =>
-        {
+        WM_SETCURSOR if lparam.0 as u16 as u32 == HTCLIENT || unsafe { GetCapture() } == hwnd => {
             unsafe {
                 SetCursor(Some(bridge.cursor.get()));
             }
@@ -901,17 +897,13 @@ pub fn run_window(
                 let h = (rect.bottom - rect.top).min(work.bottom - work.top);
                 let x = rect.left.clamp(work.left, (work.right - w).max(work.left));
                 let y = rect.top.clamp(work.top, (work.bottom - h).max(work.top));
-                if x != rect.left || y != rect.top || w != rect.right - rect.left || h != rect.bottom - rect.top {
+                if x != rect.left
+                    || y != rect.top
+                    || w != rect.right - rect.left
+                    || h != rect.bottom - rect.top
+                {
                     unsafe {
-                        SetWindowPos(
-                            hwnd,
-                            None,
-                            x,
-                            y,
-                            w,
-                            h,
-                            SWP_NOZORDER | SWP_NOACTIVATE,
-                        )?;
+                        SetWindowPos(hwnd, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE)?;
                     }
                 }
             }
@@ -1140,7 +1132,9 @@ fn run_loop(
             if bridge.accessibility.requested()
                 || unsafe { windows::Win32::UI::Accessibility::UiaClientsAreListening() }.as_bool()
             {
-                bridge.accessibility.update(hwnd, handler.accessibility_elements());
+                bridge
+                    .accessibility
+                    .update(hwnd, handler.accessibility_elements());
             }
             repaint = false;
             drop(input_timing.take());
@@ -1299,8 +1293,18 @@ mod tests {
 
     #[test]
     fn minimum_tracking_size_stays_inside_each_work_area_at_high_dpi() {
-        let small = RECT { left: -1366, right: 0, top: 20, bottom: 748 };
-        let wide = RECT { left: 10, right: 2210, top: 0, bottom: 1020 };
+        let small = RECT {
+            left: -1366,
+            right: 0,
+            top: 20,
+            bottom: 748,
+        };
+        let wide = RECT {
+            left: 10,
+            right: 2210,
+            top: 0,
+            bottom: 1020,
+        };
         for (dpi, work, expected) in [
             (96, Some(small), (960, 600)),
             (144, Some(small), (1366, 728)),

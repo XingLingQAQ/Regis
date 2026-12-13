@@ -573,7 +573,36 @@ impl Elevation {
 mod tests {
     use super::*;
 
-    const HTML: &str = include_str!("../../../design/regis-a-mica.html");
+    const DESIGN_TOKENS: &str = r#":root{
+  --mica:#E9ECF1;--base:#F7F7F7;--card:#FFFFFF;--layer2:#FBFBFB;--stroke-card:#E5E5E5;
+  --div:#EAEAEA;--div-soft:#F2F2F2;
+  --ctrl:#FFFFFF;--ctrl-h:#F9F9F9;--ctrl-p:#F5F5F5;--ctrl-d:#F5F5F5;
+  --ctrl-st:rgba(0,0,0,.075);--ctrl-st-b:rgba(0,0,0,.18);--field-b:#868686;
+  --subtle-h:rgba(0,0,0,.045);--subtle-p:rgba(0,0,0,.028);
+  --tx:#1B1B1B;--tx2:#5D5D5D;--tx3:#6E6E6E;--tx-d:#A0A0A0;
+  --ac:#005FB8;--ac-h:#196EBF;--ac-p:#3383CD;--on-ac:#FFFFFF;--ac-d:rgba(0,0,0,.22);
+  --sel:#E6EEF7;--sel-h:#DCE7F3;--mark:rgba(0,95,184,.16);
+  --focus:#1B1B1B;
+  --ok:#0F7B0F;--ok-bg:#DFF6DD;--warn:#9D5D00;--warn-bg:#FFF4CE;--bad:#C42B1C;--bad-bg:#FDE7E9;--info-bg:#F6F6F6;
+  --t-str:#005FB8;--t-num:#0F7B6C;--t-bin:#8764B8;--t-sp:#8A8A8A;
+  --tok-env:#005FB8;--tok-arg:#5D5D5D;--tok-q:#8A8A8A;
+  --smoke:rgba(0,0,0,.3);
+}
+html[data-theme="dark"]{
+  --mica:#202020;--base:#1C1C1C;--card:#282828;--layer2:#2C2C2C;--stroke-card:#333333;
+  --div:#353535;--div-soft:#303030;
+  --ctrl:#2D2D2D;--ctrl-h:#323232;--ctrl-p:#272727;--ctrl-d:#2A2A2A;
+  --ctrl-st:rgba(255,255,255,.09);--ctrl-st-b:rgba(255,255,255,.05);--field-b:#9A9A9A;
+  --subtle-h:rgba(255,255,255,.06);--subtle-p:rgba(255,255,255,.04);
+  --tx:#FFFFFF;--tx2:#CFCFCF;--tx3:#A8A8A8;--tx-d:#6E6E6E;
+  --ac:#60CDFF;--ac-h:#5AB9E6;--ac-p:#50A5CE;--on-ac:#000000;--ac-d:rgba(255,255,255,.16);
+  --sel:#2C3A45;--sel-h:#32424F;--mark:rgba(96,205,255,.24);
+  --focus:#FFFFFF;
+  --ok:#6CCB5F;--ok-bg:#393D1B;--warn:#FCE100;--warn-bg:#433519;--bad:#FF99A4;--bad-bg:#442726;--info-bg:#2B2B2B;
+  --t-str:#60CDFF;--t-num:#4CC2AE;--t-bin:#B69BE0;--t-sp:#9A9A9A;
+  --tok-env:#60CDFF;--tok-arg:#B8B8B8;--tok-q:#8A8A8A;
+  --smoke:rgba(0,0,0,.5);
+}"#;
 
     fn css_color(value: &str) -> Color {
         if let Some(hex) = value.strip_prefix('#') {
@@ -600,7 +629,7 @@ mod tests {
             (":root{", ThemePalette::LIGHT),
             ("html[data-theme=\"dark\"]{", ThemePalette::DARK),
         ] {
-            let css = HTML
+            let css = DESIGN_TOKENS
                 .split_once(selector)
                 .unwrap()
                 .1

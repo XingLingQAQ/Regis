@@ -231,8 +231,14 @@ pub(super) fn offer_recovery_backup(preview: &str) -> AppResult<bool> {
     let text: Vec<u16> = format!("恢复前是否另存原状态、拟恢复状态及当前状态？文件可能包含敏感值，请保存在本机受保护的位置。\n\n{}",
         preview.split("是：完成原操作。").next().unwrap_or(preview)).encode_utf16().chain([0]).collect();
     let title: Vec<u16> = "Regis · 恢复前备份".encode_utf16().chain([0]).collect();
-    match unsafe { MessageBoxW(windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow(),
-        text.as_ptr(), title.as_ptr(), MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) } {
+    match unsafe {
+        MessageBoxW(
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING,
+        )
+    } {
         IDYES => Ok(true),
         IDNO => Ok(false),
         _ => Err(os_error("Recovery backup dialog")),
@@ -242,7 +248,10 @@ pub(super) fn offer_recovery_backup(preview: &str) -> AppResult<bool> {
 pub(super) fn draft_prompt(text: &str) -> AppResult<Option<bool>> {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
     let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
-    let title: Vec<u16> = "Regis · 合并草案，未应用".encode_utf16().chain([0]).collect();
+    let title: Vec<u16> = "Regis · 合并草案，未应用"
+        .encode_utf16()
+        .chain([0])
+        .collect();
     // SAFETY: The strings are owned, NUL terminated and live until this modal dialog returns.
     match unsafe {
         MessageBoxW(

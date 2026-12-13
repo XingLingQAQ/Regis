@@ -26,8 +26,20 @@ fn context_actions_expose_supported_operations_per_kind() {
         },
     );
     let entries = state.context_entries(&tree_menu);
-    assert!(entries.iter().any(|e| matches!(e, ContextMenuEntry::Item { action: ContextAction::Rename, .. })));
-    assert!(entries.iter().any(|e| matches!(e, ContextMenuEntry::Item { action: ContextAction::Delete, .. })));
+    assert!(entries.iter().any(|e| matches!(
+        e,
+        ContextMenuEntry::Item {
+            action: ContextAction::Rename,
+            ..
+        }
+    )));
+    assert!(entries.iter().any(|e| matches!(
+        e,
+        ContextMenuEntry::Item {
+            action: ContextAction::Delete,
+            ..
+        }
+    )));
 
     let value_menu = ContextMenu::new(
         crate::Point::new(0.0, 0.0),
@@ -37,8 +49,20 @@ fn context_actions_expose_supported_operations_per_kind() {
         },
     );
     let entries = state.context_entries(&value_menu);
-    assert!(entries.iter().any(|e| matches!(e, ContextMenuEntry::Item { action: ContextAction::RenameValue, .. })));
-    assert!(entries.iter().any(|e| matches!(e, ContextMenuEntry::Item { action: ContextAction::Delete, .. })));
+    assert!(entries.iter().any(|e| matches!(
+        e,
+        ContextMenuEntry::Item {
+            action: ContextAction::RenameValue,
+            ..
+        }
+    )));
+    assert!(entries.iter().any(|e| matches!(
+        e,
+        ContextMenuEntry::Item {
+            action: ContextAction::Delete,
+            ..
+        }
+    )));
 
     let new_menu = ContextMenu::new(
         crate::Point::new(0.0, 0.0),
@@ -48,8 +72,20 @@ fn context_actions_expose_supported_operations_per_kind() {
     );
     let new_entries = state.context_entries(&new_menu);
     assert_eq!(new_entries.len(), 2);
-    assert!(matches!(new_entries[0], ContextMenuEntry::Item { action: ContextAction::NewKey, .. }));
-    assert!(matches!(new_entries[1], ContextMenuEntry::Item { action: ContextAction::NewValue, .. }));
+    assert!(matches!(
+        new_entries[0],
+        ContextMenuEntry::Item {
+            action: ContextAction::NewKey,
+            ..
+        }
+    ));
+    assert!(matches!(
+        new_entries[1],
+        ContextMenuEntry::Item {
+            action: ContextAction::NewValue,
+            ..
+        }
+    ));
 }
 
 #[test]

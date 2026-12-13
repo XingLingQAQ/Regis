@@ -61,9 +61,17 @@ impl<'a> RegisAppHost<'a> {
         if self.connected {
             let boundary = self.controller.mcp_server().tools().boundary_state();
             match boundary {
-                Ok(boundary) if (!boundary.enabled && (self.pipe.is_some() || self.audit_wake.is_some() || self.pipe_retry_after.is_some()))
-                    || (boundary.enabled && (self.pipe.is_none() || self.audit_wake.is_none())
-                        && self.pipe_retry_after.is_none_or(|at| std::time::Instant::now() >= at)) => {
+                Ok(boundary)
+                    if (!boundary.enabled
+                        && (self.pipe.is_some()
+                            || self.audit_wake.is_some()
+                            || self.pipe_retry_after.is_some()))
+                        || (boundary.enabled
+                            && (self.pipe.is_none() || self.audit_wake.is_none())
+                            && self
+                                .pipe_retry_after
+                                .is_none_or(|at| std::time::Instant::now() >= at)) =>
+                {
                     self.pipe_retry_after = None;
                     if boundary.enabled && self.audit_wake.is_none() {
                         match crate::platform::DirectoryWake::start(
@@ -74,7 +82,7 @@ impl<'a> RegisAppHost<'a> {
                             Err(error) => {
                                 changed = true;
                                 self.pipe_retry_after = Some(
-                                    std::time::Instant::now() + std::time::Duration::from_secs(3)
+                                    std::time::Instant::now() + std::time::Duration::from_secs(3),
                                 );
                                 self.controller.report_error(&mut self.view.state, &error);
                             }
@@ -91,7 +99,9 @@ impl<'a> RegisAppHost<'a> {
                             self.controller.wake.clone(),
                         )
                         .map(|pipe| self.pipe = Some(pipe))
-                    } else if !boundary.enabled && let Some(mut pipe) = self.pipe.take() {
+                    } else if !boundary.enabled
+                        && let Some(mut pipe) = self.pipe.take()
+                    {
                         pipe.stop()
                     } else {
                         Ok(())
@@ -99,7 +109,8 @@ impl<'a> RegisAppHost<'a> {
                     if let Err(error) = result {
                         changed = true;
                         if boundary.enabled {
-                            self.pipe_retry_after = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+                            self.pipe_retry_after =
+                                Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
                         }
                         self.controller.report_error(&mut self.view.state, &error);
                     }
@@ -114,7 +125,8 @@ impl<'a> RegisAppHost<'a> {
             .is_some_and(crate::platform::DirectoryWake::is_finished)
             && let Some(mut audit) = self.audit_wake.take()
         {
-            self.pipe_retry_after = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+            self.pipe_retry_after =
+                Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
             if let Err(error) = audit.stop() {
                 changed = true;
                 self.controller.report_error(&mut self.view.state, &error);
@@ -126,7 +138,8 @@ impl<'a> RegisAppHost<'a> {
             .is_some_and(crate::stdio::pipe::PipeService::is_finished)
             && let Some(mut pipe) = self.pipe.take()
         {
-            self.pipe_retry_after = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+            self.pipe_retry_after =
+                Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
             if let Err(error) = pipe.stop() {
                 self.controller.report_error(&mut self.view.state, &error);
             }
@@ -170,9 +183,11 @@ impl<'a> RegisAppHost<'a> {
             }
             HostAction::Import => {
                 let selected = native::open_path().and_then(|path| {
-                    path.map(|path| crate::reg_file::parse(&std::fs::read(path)?)).transpose()
+                    path.map(|path| crate::reg_file::parse(&std::fs::read(path)?))
+                        .transpose()
                 });
-                self.controller.finish_import(&mut self.view.state, selected)?;
+                self.controller
+                    .finish_import(&mut self.view.state, selected)?;
             }
             HostAction::ConfirmDiscardRehearsal => {
                 if confirm_discard_rehearsal()? {
@@ -183,18 +198,28 @@ impl<'a> RegisAppHost<'a> {
                 let contents = self.controller.validated_journal_copy()?;
                 if let Some(path) = native::save_path("regis-verified-prefix.jsonl")? {
                     crate::journal::save_verified_copy(&path, &contents)?;
-                    self.controller.report_error(&mut self.view.state, &"已另存验证通过的完整记录。原日志未修改，工作区仍为只读。");
+                    self.controller.report_error(
+                        &mut self.view.state,
+                        &"已另存验证通过的完整记录。原日志未修改，工作区仍为只读。",
+                    );
                 }
             }
             HostAction::Recovery => {
                 let review = self.controller.review_pending_recovery()?;
                 let preview = review.preview();
                 if native::offer_recovery_backup(preview)? {
-                    let Some(path) = native::save_path("regis-recovery.json")? else { return Ok(()) };
-                    crate::journal::save_verified_copy(&path, &self.controller.reviewed_backup(&review)?)?;
+                    let Some(path) = native::save_path("regis-recovery.json")? else {
+                        return Ok(());
+                    };
+                    crate::journal::save_verified_copy(
+                        &path,
+                        &self.controller.reviewed_backup(&review)?,
+                    )?;
                 }
                 if review.requires_manual_review() {
-                    let message = if let Some(mut proposal) = self.controller.review_merge(&review)? {
+                    let message = if let Some(mut proposal) =
+                        self.controller.review_merge(&review)?
+                    {
                         if native::draft_prompt(&proposal.offer())? == Some(true)
                             && proposal.review_choices(native::draft_prompt)?
                             && let Some(path) = native::save_path("regis-value-review-draft.json")?
@@ -217,11 +242,13 @@ impl<'a> RegisAppHost<'a> {
                         .pipeline
                         .journal()
                         .pending()
-                        .ok_or_else(|| AppError::Operation("Pending recovery entry missing".into()))?;
+                        .ok_or_else(|| {
+                            AppError::Operation("Pending recovery entry missing".into())
+                        })?;
                     let lossy = pending.entry.large_subtree
                         || !pending.entry.loss_report.unreadable_subtrees.is_empty();
                     if !lossy || native::confirm_loss(preview)? {
-                        let outcome = self.controller.recover_reviewed(&review,choice, lossy);
+                        let outcome = self.controller.recover_reviewed(&review, choice, lossy);
                         let sync = self.controller.sync_recovery(&mut self.view.state);
                         outcome?;
                         sync?;
@@ -231,9 +258,17 @@ impl<'a> RegisAppHost<'a> {
             HostAction::SavePreimage { id } => {
                 let destination = native::save_path(&format!("regis-preimage-{id}.json"));
                 match destination {
-                    Ok(path) => self.controller.finish_preimage_snapshot(&mut self.view.state,id,path.as_deref())?,
+                    Ok(path) => self.controller.finish_preimage_snapshot(
+                        &mut self.view.state,
+                        id,
+                        path.as_deref(),
+                    )?,
                     Err(error) => {
-                        let _ = self.controller.finish_preimage_snapshot(&mut self.view.state,id,None);
+                        let _ = self.controller.finish_preimage_snapshot(
+                            &mut self.view.state,
+                            id,
+                            None,
+                        );
                         return Err(error);
                     }
                 }
@@ -249,7 +284,10 @@ impl<'a> RegisAppHost<'a> {
             HostAction::Elevate => {
                 let state = &self.view.state;
                 let tabs = self.controller.restart_tabs(state);
-                let selected = state.selected_value.and_then(|index| state.current_values.get(index)).map(|value| value.name());
+                let selected = state
+                    .selected_value
+                    .and_then(|index| state.current_values.get(index))
+                    .map(|value| value.name());
                 crate::platform::elevate(
                     &tabs,
                     state.active_tab,
@@ -339,7 +377,9 @@ impl WindowHandler for RegisAppHost<'_> {
     fn on_frame(&mut self, frame: regis_d2d::anim::AnimFrame) -> bool {
         let mut changed = self.view.on_frame(frame);
         if self.connected
-            && self.pipe_retry_after.is_some_and(|at| std::time::Instant::now() >= at)
+            && self
+                .pipe_retry_after
+                .is_some_and(|at| std::time::Instant::now() >= at)
         {
             changed |= self.pump(true);
         }
@@ -347,7 +387,9 @@ impl WindowHandler for RegisAppHost<'_> {
     }
     fn frame_request(&self, frame: regis_d2d::anim::AnimFrame) -> regis_d2d::anim::FrameRequest {
         let request = self.view.frame_request(frame);
-        if self.connected && let Some(at) = self.pipe_retry_after {
+        if self.connected
+            && let Some(at) = self.pipe_retry_after
+        {
             // Do not depend on another input event or a background job to retry.
             let remaining = at.saturating_duration_since(std::time::Instant::now());
             request.merge(regis_d2d::anim::FrameRequest::at(
@@ -416,9 +458,10 @@ impl WindowHandler for RegisAppHost<'_> {
                     self.controller
                         .request_rehearsal_commit(&mut self.view.state),
                 ),
-                0x08 if self.controller.is_rehearsing() => {
-                    Some(self.controller.request_discard_rehearsal(&mut self.view.state))
-                }
+                0x08 if self.controller.is_rehearsing() => Some(
+                    self.controller
+                        .request_discard_rehearsal(&mut self.view.state),
+                ),
                 0x52 => Some(self.handle_action(HostAction::Recovery)),
                 _ => None,
             };
@@ -481,7 +524,9 @@ impl WindowHandler for RegisAppHost<'_> {
 fn confirm_discard_rehearsal() -> AppResult<bool> {
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
     let prompt: Vec<u16> = "确定放弃本次演练中尚未提交的更改吗？选择“否”将继续演练。"
-        .encode_utf16().chain([0]).collect();
+        .encode_utf16()
+        .chain([0])
+        .collect();
     let title: Vec<u16> = "Regis · 退出演练".encode_utf16().chain([0]).collect();
     // SAFETY: both NUL-terminated UTF-16 buffers outlive the synchronous call.
     let choice = unsafe {
@@ -525,7 +570,9 @@ pub fn run(options: GuiOptions) -> AppResult<()> {
             sid: current_sid,
             directory,
             auto_index: index_cache_path.is_some(),
-            auto_refresh_interval: index_cache_path.as_ref().map(|_| std::time::Duration::from_secs(600)),
+            auto_refresh_interval: index_cache_path
+                .as_ref()
+                .map(|_| std::time::Duration::from_secs(600)),
             index_cache_path,
             ..Default::default()
         },
@@ -533,7 +580,12 @@ pub fn run(options: GuiOptions) -> AppResult<()> {
     )?;
     let host = RegisAppHost::new(controller, RegisView::new(state));
     let error = host.exit_error.clone();
-    run_window(concat!("Regis v", env!("CARGO_PKG_VERSION")), 1440.0, 900.0, host)?;
+    run_window(
+        concat!("Regis v", env!("CARGO_PKG_VERSION")),
+        1440.0,
+        900.0,
+        host,
+    )?;
     if let Some(error) = error
         .lock()
         .map_err(|e| AppError::Operation(e.to_string()))?
