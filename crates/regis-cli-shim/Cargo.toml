@@ -1,0 +1,17 @@
+[package]
+name = "regis-cli-shim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "regis-com"
+path = "src/main.rs"
+test = false
+bench = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation", "Win32_System_Console", "Win32_System_Environment",
+    "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_Security",
+] }

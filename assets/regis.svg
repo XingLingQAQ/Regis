@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="88" y1="32" x2="424" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#F6F8FB"/>
+      <stop offset="100%" stop-color="#E9EFF5"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(152 104) rotate(42) scale(360 320)">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DFE6EE"/>
+      <stop offset="50%" stop-color="#CFD8E3"/>
+      <stop offset="100%" stop-color="#BCC7D6"/>
+    </linearGradient>
+    <linearGradient id="wire" x1="168" y1="184" x2="310" y2="356" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8F9DAC"/>
+      <stop offset="55%" stop-color="#A8B4C2"/>
+      <stop offset="100%" stop-color="#BCC7D4"/>
+    </linearGradient>
+    <linearGradient id="root" x1="126" y1="118" x2="210" y2="202" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2E3846"/>
+      <stop offset="100%" stop-color="#141A22"/>
+    </linearGradient>
+    <linearGradient id="branch" x1="282" y1="196" x2="386" y2="268" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2694F4"/>
+      <stop offset="55%" stop-color="#0072CE"/>
+      <stop offset="100%" stop-color="#0055A4"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="298" y1="320" x2="370" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#62D2FF"/>
+      <stop offset="100%" stop-color="#0B84E3"/>
+    </linearGradient>
+    <filter id="node-shadow" x="96" y="96" width="320" height="330" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#0F2540" flood-opacity="0.14"/>
+    </filter>
+    <filter id="blue-shadow" x="250" y="170" width="170" height="260" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#0067C0" flood-opacity="0.24"/>
+    </filter>
+  </defs>
+  <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+  <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#sheen)"/>
+  <rect x="38" y="38" width="436" height="436" rx="106" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="3"/>
+  <rect x="34.5" y="34.5" width="443" height="443" rx="109.5" stroke="url(#rim)" stroke-width="5"/>
+  <path d="M168 188 V322 C168 340.778 183.222 356 202 356 H298" stroke="url(#wire)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M168 232 H284" stroke="url(#wire)" stroke-width="26" stroke-linecap="round"/>
+  <g filter="url(#node-shadow)">
+    <rect x="126" y="118" width="84" height="84" rx="24" fill="url(#root)"/>
+    <rect x="128" y="120" width="80" height="80" rx="22" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2"/>
+  </g>
+  <g filter="url(#blue-shadow)">
+    <rect x="282" y="196" width="104" height="72" rx="22" fill="url(#branch)"/>
+    <rect x="284" y="198" width="100" height="68" rx="20" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="2"/>
+    <circle cx="334" cy="356" r="36" fill="url(#leaf)"/>
+    <circle cx="334" cy="356" r="34" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2"/>
+  </g>
+</svg>

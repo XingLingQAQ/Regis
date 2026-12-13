@@ -1,0 +1,122 @@
+<div align="center">
+  <img src="assets/regis.svg" alt="Regis Logo" width="112" height="112" />
+  <h1>Regis</h1>
+  <p><strong>轻量、安全、现代化的 Windows 注册表编辑器</strong></p>
+  <p>纯原生渲染 · 默认只读保护 · 事务级撤销与重做 · 应用足迹浏览 · 诊断与 AI 安全接入</p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11" />
+    <img src="https://img.shields.io/badge/UI-Fluent%202%20%C2%B7%20Direct2D%20Native-111827?style=flat-square" alt="Fluent 2 Native" />
+    <img src="https://img.shields.io/badge/Version-0.3.0-0B84E3?style=flat-square" alt="Version 0.3.0" />
+    <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="MIT License" />
+  </p>
+</div>
+
+---
+
+## 为什么选择 Regis
+
+Windows 自带的注册表编辑器几十年来几乎没有变化：缺少撤销保护、没有多标签页、无法按软件排查残留，也不容易安全对比修改前后的差异。
+
+**Regis** 用纯原生桌面渲染引擎重新设计了整个体验——启动快、内存轻、空闲零 CPU 占用，同时把「防误操作」和「可逆性」放在第一位，让你无论是日常排错、系统调优还是配合 AI 排查问题，都能看得清楚、改得放心。
+
+---
+
+## 核心特性
+
+### 1. 极简 Fluent 2 原生界面
+- 采用 Windows 原生 **Direct2D / DirectWrite** 与 Mica 风格视觉，告别笨重框架，启动即用。
+- 虚拟化树形目录与键值列表，面对成千上万个子键依然流畅滚动；静置时无后台轮询，空闲接近 **0% CPU**。
+- 自动适配系统浅色 / 深色主题与高对比度模式，支持多显示器高 DPI 清晰显示。
+
+### 2. 默认只读锁 + 事务级撤销 / 重做
+- **默认开启只读保护**：浏览、搜索、检查键值时不会因误触快捷键而改写系统配置；需要修改时一键解锁。
+- **完整撤销与重做（`Ctrl+Z` / `Ctrl+Y`）**：每次新建、修改、重命名或删除都会在写入前记录完整前像，误删整个子键也能一键还原。
+- **修改前确认与风险分级**：涉及关键系统路径时自动提示风险等级并要求明确确认，支持「演练模式（Dry-Run）」先预览再落盘。
+
+### 3. 按已安装软件浏览注册表足迹
+- 自动索引本机已安装软件，按应用聚合其**配置项、安装/卸载信息、启动项与服务、文件关联、系统痕迹**五大分类。
+- 支持绿色 / 便携软件关键词扫描，一键将单个应用的注册表足迹导出为标准 `.reg` 备份文件。
+
+### 4. 多标签页、64/32 位视图与镜像切换
+- 像浏览器一样用多标签页同时对照多个注册表路径，支持复制标签页、关闭其他 / 右侧标签页与前进后退历史。
+- 一键切换 **64 位 / 32 位（WOW64）视图**，无需手动在 `WOW6432Node` 里来回跳转。
+- 支持 **`HKCU` ↔ `HKLM` 镜像路径快速跳转**，排查用户级与系统级配置覆盖一目了然。
+
+### 5. 内置注册表诊断工具箱
+- **快照对比（Snapshot Diff）**：对任意子树抓取前后快照，精准高亮新增、修改与删除的键和值，并支持生成正向 / 反向 `.reg` 补丁。
+- **死链扫描（Dead Reference Linter）**：自动检测卸载项、启动项、图标与命令路径中已失效的文件引用。
+- **膨胀分析（Bloat Analyzer）**：按子树统计键值数量与占用字节，快速定位异常庞大的注册表分支。
+
+### 6. AI（MCP）人工审批安全接入
+- 内置 **Model Context Protocol (MCP)** 服务，可安全接入支持 MCP 的 AI 助手协助查询、分析与排错。
+- **默认只读 + 人工审批机制**：独立命令行模式仅开放只读查询；启用写入工具后，AI 只能提交修改提案，所有变更必须经由你在 Regis 窗口内逐项审查并点击批准才会执行，核心高危路径永久禁止 AI 修改。
+
+---
+
+## 常用快捷键
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `Ctrl + K` | 打开命令面板 |
+| `Ctrl + F` / `Ctrl + E` | 全局搜索（键名、值名、值数据） |
+| `Ctrl + L` / `Alt + D` | 聚焦地址栏并跳转路径 |
+| `Ctrl + T` / `Ctrl + W` | 新建标签页 / 关闭当前标签页 |
+| `Ctrl + Tab` | 切换标签页 |
+| `Alt + ←` / `Alt + →` | 后退 / 前进浏览历史 |
+| `F2` | 重命名当前选中的键或值 |
+| `Delete` | 删除当前选中的键或值（需确认） |
+| `Ctrl + Z` / `Ctrl + Y` | 撤销 / 重做上一次注册表修改 |
+| `F5` | 刷新当前键与子键列表 |
+
+---
+
+## 系统要求与使用说明
+
+- **操作系统**：Windows 10 / Windows 11（64 位 x64）
+- **文件组成**：发行目录包含 `regis.exe`（图形界面主程序）与 `regis.com`（命令行转发器），请保持两者位于同一目录。
+- **绿色便携模式**：在 `regis.exe` 同目录新建一个空文件 `regis.portable`，即可将配置、撤销日志与索引缓存保存在程序目录内，不写入系统用户目录。
+- **命令行常用示例**：
+
+```powershell
+# 查看版本与帮助
+regis.com --version
+regis.com --help
+
+# 查询键值（支持 --json 结构化输出）
+regis.com query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
+
+# 导出与演练导入 .reg 文件（真实写入需显式传入 --yes）
+regis.com export "HKCU\Software\MyApp" backup.reg
+regis.com lint backup.reg
+regis.com import backup.reg --dry-run
+
+# 抓取快照并对比差异
+regis.com snapshot "HKCU\Software\MyApp" before.json
+regis.com diff before.json after.json
+
+# 启动只读 MCP stdio 服务供 AI 客户端调用
+regis.com mcp --stdio
+```
+
+---
+
+<details>
+<summary>从源码构建（可选）</summary>
+
+需要 Windows 10/11 x64、Visual Studio C++ 构建工具（MSVC + Windows SDK）与 Rust 1.88+（Edition 2024）。
+
+```powershell
+cargo build --release -p regis-app -p regis-cli-shim
+Copy-Item -Force target\release\regis-com.exe target\release\regis.com
+```
+
+构建完成后，可执行文件位于 `target\release\regis.exe` 与 `target\release\regis.com`。
+
+</details>
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
