@@ -269,7 +269,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "regis-app"
-version = "0.3.0"
+version = "0.1.0"
 dependencies = [
  "regis-backend",
  "regis-core",
@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "regis-backend"
-version = "0.3.0"
+version = "0.1.0"
 dependencies = [
  "rayon",
  "regis-core",
@@ -295,14 +295,14 @@ dependencies = [
 
 [[package]]
 name = "regis-cli-shim"
-version = "0.3.0"
+version = "0.1.0"
 dependencies = [
  "windows-sys 0.59.0",
 ]
 
 [[package]]
 name = "regis-core"
-version = "0.3.0"
+version = "0.1.0"
 dependencies = [
  "regex",
  "serde",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "regis-d2d"
-version = "0.3.0"
+version = "0.1.0"
 dependencies = [
  "regex",
  "regis-core",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "regis-mcp"
-version = "0.3.0"
+version = "0.1.0"
 dependencies = [
  "mio",
  "regis-core",

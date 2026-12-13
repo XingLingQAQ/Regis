@@ -1,0 +1,279 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0); defaults to ref name'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Resolve one stable version and commit
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: resolve
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$INPUT_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          sha=$(git rev-parse --verify "refs/tags/$INPUT_TAG^{commit}")
+          git checkout --detach "$sha"
+          python3 - <<'PY'
+          import os, tomllib
+          version = tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"]
+          if os.environ["INPUT_TAG"] != "v" + version:
+              raise SystemExit(f"tag / Cargo version mismatch: {os.environ['INPUT_TAG']} != v{version}")
+          PY
+          printf 'sha=%s\ntag=%s\n' "$sha" "$INPUT_TAG" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: source
+    uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ needs.source.outputs.sha }}
+
+  build:
+    name: Build (Windows x64)
+    needs: [source, ci]
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ needs.source.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-x64
+
+      - name: Build release pair and package portable archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = "x86_64-pc-windows-msvc"
+          $version = $env:RELEASE_TAG.TrimStart('v')
+
+          cargo build --locked --release --target $target -p regis-app -p regis-cli-shim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $releaseDir = Join-Path "target" "$target/release"
+          $regisExe = Join-Path $releaseDir "regis.exe"
+          $regisComSrc = Join-Path $releaseDir "regis-com.exe"
+          $regisCom = Join-Path $releaseDir "regis.com"
+
+          if (!(Test-Path -LiteralPath $regisExe)) { throw "Missing regis.exe" }
+          if (!(Test-Path -LiteralPath $regisComSrc)) { throw "Missing regis-com.exe" }
+
+          Copy-Item -Force -LiteralPath $regisComSrc -Destination $regisCom
+
+          $comSize = (Get-Item -LiteralPath $regisCom).Length
+          if ($comSize -gt 150000) {
+            throw "Compact regis.com exceeds 150 KB ($comSize bytes)"
+          }
+
+          $verOut = (& $regisCom --version).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = "Regis $version"
+          if ($verOut -ne $expected) {
+            throw "Version output mismatch: got '$verOut', expected '$expected'"
+          }
+          Write-Host "Verified CLI output: $verOut (regis.com: $comSize bytes)"
+
+          $stage = Join-Path $env:RUNNER_TEMP "regis-stage"
+          $dist = Join-Path $env:RUNNER_TEMP "regis-dist"
+          New-Item -ItemType Directory -Force -Path $stage, $dist | Out-Null
+
+          Copy-Item -LiteralPath $regisExe -Destination (Join-Path $stage "regis.exe")
+          Copy-Item -LiteralPath $regisCom -Destination (Join-Path $stage "regis.com")
+          Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $stage "LICENSE")
+          Copy-Item -LiteralPath "README.md" -Destination (Join-Path $stage "README.md")
+
+          $zipName = "Regis-$env:RELEASE_TAG-windows-x64.zip"
+          $zipPath = Join-Path $dist $zipName
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zipPath -Force
+          Write-Host "Created archive: $zipPath"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regis-x64
+          path: ${{ runner.temp }}/regis-dist/Regis-${{ needs.source.outputs.tag }}-windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [source, ci, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.source.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Recheck tag assignment
+        shell: bash
+        run: |
+          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          test -s "Regis-$RELEASE_TAG-windows-x64.zip"
+          test "$(find . -type f | wc -l)" = "1"
+          sha256sum *.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Generate Release Notes
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+
+          def run_git(*args: str) -> str:
+              return subprocess.check_output(["git", *args], text=True, stderr=subprocess.DEVNULL).strip()
+
+          prev_tag = ""
+          try:
+              prev_tag = run_git("describe", "--tags", "--abbrev=0", "--match", "v*", f"{tag}^")
+          except subprocess.CalledProcessError:
+              pass
+
+          rev_range = f"{prev_tag}..{tag}" if prev_tag else tag
+          log_output = run_git("log", "--no-merges", "--pretty=format:%h%x09%s", rev_range)
+
+          groups = {
+              "feat": [],
+              "fix": [],
+              "perf": [],
+              "other": [],
+          }
+          pattern = re.compile(r"^(feat|fix|perf)(?:\([^)]*\))?!?:\s*(.+)$", re.IGNORECASE)
+
+          for line in log_output.splitlines():
+              if not line.strip() or "\t" not in line:
+                  continue
+              short_hash, subject = line.split("\t", 1)
+              m = pattern.match(subject)
+              if m:
+                  kind = m.group(1).lower()
+                  desc = m.group(2).strip()
+                  groups[kind].append(f"- {desc} (`{short_hash}`)")
+              else:
+                  groups["other"].append(f"- {subject.strip()} (`{short_hash}`)")
+
+          lines = []
+          if prev_tag:
+              lines.append(f"## 更新内容（{prev_tag} -> {tag}）")
+          else:
+              lines.append(f"## 更新内容（{tag}）")
+          lines.append("")
+
+          sections = [
+              ("新功能", groups["feat"]),
+              ("问题修复", groups["fix"]),
+              ("性能优化", groups["perf"]),
+              ("文档与其他", groups["other"]),
+          ]
+          has_commits = False
+          for title, items in sections:
+              if items:
+                  has_commits = True
+                  lines.append(f"### {title}")
+                  lines.extend(items)
+                  lines.append("")
+
+          if not has_commits:
+              lines.append("暂无新增非合并提交记录。")
+              lines.append("")
+
+          assets_dir = Path("release-assets")
+          expected_files = [
+              (f"Regis-{tag}-windows-x64.zip", "Windows x64 便携版（含 `regis.exe`、`regis.com`、`LICENSE`、`README.md`）"),
+          ]
+
+          def fmt_size(num_bytes: int) -> str:
+              if num_bytes >= 1024 * 1024:
+                  return f"{num_bytes / (1024 * 1024):.2f} MB"
+              return f"{num_bytes / 1024:.1f} KB"
+
+          lines.append("### 下载与校验文件")
+          for fname, desc in expected_files:
+              fpath = assets_dir / fname
+              size_str = fmt_size(fpath.stat().st_size)
+              lines.append(f"- `{fname}` ({size_str}) — {desc}")
+          sums_path = assets_dir / "SHA256SUMS.txt"
+          sums_size = fmt_size(sums_path.stat().st_size) if sums_path.exists() else "未知大小"
+          lines.append(f"- `SHA256SUMS.txt` ({sums_size}) — SHA-256 校验摘要")
+          lines.append("")
+
+          if sums_path.exists():
+              lines.append("### SHA256SUMS.txt 摘要")
+              lines.append("```text")
+              lines.append(sums_path.read_text(encoding="utf-8").strip())
+              lines.append("```")
+              lines.append("")
+
+          lines.append("### 使用提示")
+          lines.append(
+              "解压后请保持 `regis.exe` 与 `regis.com` 位于同一目录；如需绿色便携模式，可在同目录新建空文件 `regis.portable`。同源 SHA-256 校验用于验证下载完整性，不能代替发布者签名。"
+          )
+          lines.append("")
+
+          Path("release_notes.md").write_text("\n".join(lines), encoding="utf-8")
+          print("Generated release_notes.md:")
+          print(Path("release_notes.md").read_text(encoding="utf-8"))
+          PY
+
+      - name: Upload assets to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="${RELEASE_TAG}"
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$(git rev-parse HEAD)"
+          gh release create "$TAG" release-assets/*.zip release-assets/SHA256SUMS.txt --verify-tag --title "Regis $TAG" --notes-file release_notes.md

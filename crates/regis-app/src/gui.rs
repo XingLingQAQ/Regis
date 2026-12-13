@@ -533,7 +533,7 @@ pub fn run(options: GuiOptions) -> AppResult<()> {
     )?;
     let host = RegisAppHost::new(controller, RegisView::new(state));
     let error = host.exit_error.clone();
-    run_window("Regis v0.3-rs", 1440.0, 900.0, host)?;
+    run_window(concat!("Regis v", env!("CARGO_PKG_VERSION")), 1440.0, 900.0, host)?;
     if let Some(error) = error
         .lock()
         .map_err(|e| AppError::Operation(e.to_string()))?

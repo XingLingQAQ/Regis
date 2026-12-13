@@ -7,7 +7,7 @@
   <p>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/UI-Fluent%202%20%C2%B7%20Direct2D%20Native-111827?style=flat-square" alt="Fluent 2 Native" />
-    <img src="https://img.shields.io/badge/Version-0.3.0-0B84E3?style=flat-square" alt="Version 0.3.0" />
+    <img src="https://img.shields.io/badge/Version-0.1.0-0B84E3?style=flat-square" alt="Version 0.1.0" />
     <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="MIT License" />
   </p>
 </div>
