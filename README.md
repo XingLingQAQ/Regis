@@ -142,6 +142,12 @@ Copy-Item -Force target\release\regis-com.exe target\release\regis.com
 
 ---
 
+## 友情链接
+
+- **[LINUX DO](https://linux.do)** —— 真诚、友善、团结、专业的新一代中文技术社区
+
+---
+
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源。
