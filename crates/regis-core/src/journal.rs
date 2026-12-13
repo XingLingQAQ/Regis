@@ -640,12 +640,20 @@ impl Journal {
                         JournalAction::Undo { record_id } => {
                             self.history.remove(record_id);
                             if !forced {
-                                self.history.rebase_after_restore(&entry.desired, &after);
+                                self.history.rebase_after_restore(
+                                    &entry.desired,
+                                    &after,
+                                    &entry.loss_report.last_write_time,
+                                );
                             }
                         }
                     }
                 } else if outcome == FinishOutcome::RolledBack && !forced {
-                    self.history.rebase_after_restore(&entry.before, &after);
+                    self.history.rebase_after_restore(
+                        &entry.before,
+                        &after,
+                        &entry.loss_report.last_write_time,
+                    );
                 }
                 self.audits.push(AuditRecord {
                     id,

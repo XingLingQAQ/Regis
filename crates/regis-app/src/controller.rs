@@ -1348,8 +1348,9 @@ impl<'a> AppController<'a> {
                 let mut baseline = confirmation.before;
                 for operation in operations {
                     let expected = crate::import::scope(&baseline, &operation)?;
-                    let id = self.apply_confirmed_operation(state, operation, caller, allow_loss, &expected)?;
+                    let id = self.apply_confirmed_operation(state, operation.clone(), caller, allow_loss, &expected)?;
                     crate::import::advance(&mut baseline, &self.writes.pipeline.history().get(id)?.after)?;
+                    crate::import::refresh_parent_times(&mut baseline, self.router.as_ref(), &operation)?;
                 }
             }
             PendingWrite::Undo(ids) => {

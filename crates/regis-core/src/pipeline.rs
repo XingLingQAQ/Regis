@@ -312,7 +312,7 @@ impl<'a> WritePipeline<'a> {
         )?;
         self.journal.ensure_ready()?;
         let before = self.capture(&record.after.roots)?;
-        let changed = before != record.after;
+        let changed = !self.history().matches_postimage(id, &before);
         if changed {
             match conflict {
                 UndoConflictPolicy::Abort => {

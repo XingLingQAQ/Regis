@@ -403,10 +403,11 @@ pub fn apply_document_ids(
             let id =
                 session
                     .pipeline
-                    .execute_if_unchanged(operation.into(), &context, &expected)?;
+                    .execute_if_unchanged(operation.clone().into(), &context, &expected)?;
             ids.push(id);
             session.redo.clear();
             crate::import::advance(&mut baseline, &session.pipeline.history().get(id)?.after)?;
+            crate::import::refresh_parent_times(&mut baseline, reader.raw.as_ref(), &operation)?;
             Ok(())
         })();
         if let Err(error) = step {

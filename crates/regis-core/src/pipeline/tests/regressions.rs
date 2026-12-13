@@ -426,3 +426,76 @@ fn rollback_of_unapplied_write_does_not_mutate_the_preimage() {
     assert!(!backend.calls.lock().unwrap().contains(&"restore"));
     assert!(p.history().is_empty());
 }
+
+#[test]
+fn nested_parent_child_undo_rebases_descendants_and_parent_timestamp_across_restart() {
+    let dir = Directory::new();
+    let backend = MemoryBackend::seeded();
+    let parent = path(r"Software\Acme");
+    let alpha = path(r"Software\Acme\Alpha");
+    let beta = path(r"Software\Acme\Beta");
+    backend.insert(alpha.clone(), vec![raw(10)]);
+    backend.insert(beta.clone(), vec![raw(20)]);
+    backend.faults.lock().unwrap().unstable_timestamps = true;
+
+    let mut p = pipeline(
+        &backend,
+        &DefaultCallerPolicy,
+        Journal::open(&dir.0).unwrap(),
+    );
+    let op_parent = WriteOperation::SetValue {
+        path: parent.clone(),
+        value: raw(99),
+    };
+    let op_alpha = WriteOperation::SetValue {
+        path: alpha.clone(),
+        value: raw(11),
+    };
+    let op_beta = WriteOperation::DeleteKey { path: beta.clone() };
+
+    let id_parent = p
+        .execute(op_parent.clone().into(), &write_context(&op_parent))
+        .unwrap();
+    let id_alpha = p
+        .execute(op_alpha.clone().into(), &write_context(&op_alpha))
+        .unwrap();
+    let id_beta = p
+        .execute(op_beta.clone().into(), &write_context(&op_beta))
+        .unwrap();
+    // Simulate Win32 bumping parent last_write_time when a direct child key is deleted.
+    backend
+        .keys
+        .lock()
+        .unwrap()
+        .get_mut(&parent)
+        .unwrap()
+        .last_write_time = Some(200);
+    drop(p);
+
+    // Reopen journal across simulated restart and undo all 3 steps in reverse order.
+    let mut p = pipeline(
+        &backend,
+        &DefaultCallerPolicy,
+        Journal::open(&dir.0).unwrap(),
+    );
+    let abort = UndoConflictPolicy::Abort;
+    p.undo(id_beta, abort, &undo_context(id_beta, abort))
+        .unwrap();
+    // Simulate Win32 bumping parent last_write_time when Beta is recreated during undo.
+    backend
+        .keys
+        .lock()
+        .unwrap()
+        .get_mut(&parent)
+        .unwrap()
+        .last_write_time = Some(201);
+    p.undo(id_alpha, abort, &undo_context(id_alpha, abort))
+        .unwrap();
+    p.undo(id_parent, abort, &undo_context(id_parent, abort))
+        .unwrap();
+
+    assert!(p.history().is_empty());
+    assert_eq!(backend.keys.lock().unwrap()[&parent].values, vec![raw(1)]);
+    assert_eq!(backend.keys.lock().unwrap()[&alpha].values, vec![raw(10)]);
+    assert_eq!(backend.keys.lock().unwrap()[&beta].values, vec![raw(20)]);
+}

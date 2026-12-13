@@ -4,7 +4,7 @@ use crate::{
     path::{CanonicalPath, canonical_fold},
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub mod draft;
 
@@ -408,6 +408,7 @@ pub enum UndoOutcome {
 #[derive(Debug, Default)]
 pub struct UndoStack {
     records: BTreeMap<u64, UndoRecord>,
+    rebased_parent_times: BTreeMap<u64, BTreeSet<CanonicalPath>>,
 }
 impl UndoStack {
     pub fn len(&self) -> usize {
@@ -425,15 +426,43 @@ impl UndoStack {
     pub(crate) fn push(&mut self, record: UndoRecord) {
         self.records.insert(record.id, record);
     }
+    pub(crate) fn matches_postimage(&self, id: u64, current: &CapturedState) -> bool {
+        let Some(record) = self.records.get(&id) else {
+            return false;
+        };
+        let Some(rebased) = self.rebased_parent_times.get(&id) else {
+            return current == &record.after;
+        };
+        if rebased.is_empty() {
+            return current == &record.after;
+        }
+        current.roots == record.after.roots
+            && current.losses == record.after.losses
+            && current.keys.len() == record.after.keys.len()
+            && current
+                .keys
+                .iter()
+                .zip(&record.after.keys)
+                .all(|(live, recorded)| {
+                    live.path == recorded.path
+                        && live.values == recorded.values
+                        && live.acl == recorded.acl
+                        && live.class_name == recorded.class_name
+                        && (live.last_write_time == recorded.last_write_time
+                            || (rebased.contains(&live.path)
+                                && live.last_write_time.is_some()
+                                && recorded.last_write_time.is_some()))
+                })
+    }
     // Replayed from a durable Finished event. Only the nearest overlapping
     // record with this exact prior image may acquire the new write time.
     pub(crate) fn rebase_after_restore(
         &mut self,
         expected: &CapturedState,
         actual: &CapturedState,
+        parent_time_losses: &[CanonicalPath],
     ) {
-        if expected == actual
-            || !expected.same_data(actual)
+        if !expected.same_data(actual)
             || expected.losses != actual.losses
             || !expected.losses.acl.is_empty()
             || !expected.losses.unreadable_subtrees.is_empty()
@@ -446,20 +475,120 @@ impl UndoStack {
         {
             return;
         }
-        if let Some(previous) = self.records.values_mut().rev().find(|record| {
+        let Some(previous) = self.records.values_mut().rev().find(|record| {
             record.after.roots.iter().any(|old| {
                 expected
                     .roots
                     .iter()
                     .any(|root| root.is_within(old) || old.is_within(root))
             })
-        }) && previous.after == *expected
-        {
-            previous.after = actual.clone();
+        }) else {
+            return;
+        };
+        let in_roots = |roots: &[CanonicalPath], path: &CanonicalPath| {
+            roots.iter().any(|root| path.is_within(root))
+        };
+        let losses_within = |losses: &UndoLossReport, roots: &[CanonicalPath]| UndoLossReport {
+            acl: losses
+                .acl
+                .iter()
+                .filter(|p| in_roots(roots, p))
+                .cloned()
+                .collect(),
+            last_write_time: losses
+                .last_write_time
+                .iter()
+                .filter(|p| in_roots(roots, p))
+                .cloned()
+                .collect(),
+            unreadable_subtrees: losses
+                .unreadable_subtrees
+                .iter()
+                .filter(|p| in_roots(roots, &p.path))
+                .cloned()
+                .collect(),
+        };
+        let expected_within_prev = expected
+            .roots
+            .iter()
+            .all(|root| in_roots(&previous.after.roots, root));
+        let prev_within_expected = previous
+            .after
+            .roots
+            .iter()
+            .all(|old| in_roots(&expected.roots, old));
+        if expected_within_prev {
+            let matching_indices: Vec<usize> = previous
+                .after
+                .keys
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, key)| in_roots(&expected.roots, &key.path).then_some(idx))
+                .collect();
+            if matching_indices.len() == expected.keys.len()
+                && matching_indices
+                    .iter()
+                    .zip(&expected.keys)
+                    .all(|(&idx, exp)| previous.after.keys[idx] == *exp)
+                && losses_within(&previous.after.losses, &expected.roots) == expected.losses
+            {
+                for (&idx, act) in matching_indices.iter().zip(&actual.keys) {
+                    let prev_path = &previous.after.keys[idx].path;
+                    let expected_image = &previous.after.keys[idx];
+                    if !previous.before.roots.contains(prev_path)
+                        && let Some(before_key) = previous
+                            .before
+                            .keys
+                            .iter_mut()
+                            .find(|k| &k.path == prev_path && *k == expected_image)
+                    {
+                        before_key.last_write_time = act.last_write_time;
+                    }
+                    previous.after.keys[idx].last_write_time = act.last_write_time;
+                }
+                for parent in parent_time_losses {
+                    if !in_roots(&expected.roots, parent)
+                        && expected
+                            .roots
+                            .iter()
+                            .any(|root| root.parent().as_ref() == Some(parent))
+                        && previous.after.keys.iter().any(|k| &k.path == parent)
+                    {
+                        self.rebased_parent_times
+                            .entry(previous.id)
+                            .or_default()
+                            .insert(parent.clone());
+                    }
+                }
+            }
+        } else if prev_within_expected {
+            let exp_in_prev: Vec<&KeyImage> = expected
+                .keys
+                .iter()
+                .filter(|key| in_roots(&previous.after.roots, &key.path))
+                .collect();
+            let act_in_prev: Vec<&KeyImage> = actual
+                .keys
+                .iter()
+                .filter(|key| in_roots(&previous.after.roots, &key.path))
+                .collect();
+            if exp_in_prev.len() == previous.after.keys.len()
+                && act_in_prev.len() == previous.after.keys.len()
+                && exp_in_prev
+                    .iter()
+                    .zip(&previous.after.keys)
+                    .all(|(exp, prev)| *exp == prev)
+                && losses_within(&expected.losses, &previous.after.roots) == previous.after.losses
+            {
+                for (prev, act) in previous.after.keys.iter_mut().zip(act_in_prev) {
+                    prev.last_write_time = act.last_write_time;
+                }
+            }
         }
     }
     pub(crate) fn remove(&mut self, id: u64) {
         self.records.remove(&id);
+        self.rebased_parent_times.remove(&id);
     }
 }
 

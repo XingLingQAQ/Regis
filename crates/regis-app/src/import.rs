@@ -144,6 +144,38 @@ pub(crate) fn advance(state: &mut CapturedState, after: &CapturedState) -> Resul
     state.normalize()
 }
 
+/// Creating, deleting, or renaming a child key updates its direct parent's
+/// Win32 last-write timestamp. Refresh only that parent timestamp in the
+/// planned baseline without overwriting values, ACLs, or class metadata.
+pub(crate) fn refresh_parent_times(
+    state: &mut CapturedState,
+    backend: &dyn regis_core::RegReadBackend,
+    operation: &WriteOperation,
+) -> Result<(), RegError> {
+    if !matches!(
+        operation,
+        WriteOperation::CreateKey { .. }
+            | WriteOperation::DeleteKey { .. }
+            | WriteOperation::RenameKey { .. }
+    ) {
+        return Ok(());
+    }
+    for path in operation.paths() {
+        let Some(parent) = path.parent() else {
+            continue;
+        };
+        if let Some(key) = state.keys.iter_mut().find(|k| k.path == parent)
+            && key.last_write_time.is_some()
+        {
+            let meta = backend.get_key_meta(&parent)?;
+            if meta.class_name == key.class_name {
+                key.last_write_time = Some(meta.last_write_filetime);
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn roots(operations: &[WriteOperation]) -> Vec<CanonicalPath> {
     let mut roots: Vec<_> = operations
         .iter()
@@ -173,4 +205,53 @@ pub(crate) fn preflight(
         state = state.project(op)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use regis_backend::MemoryBackend;
+    use regis_core::{CanonicalRoot, RegBackend, RegReadBackend, RegValueData, RegView};
+
+    #[test]
+    fn refresh_parent_times_updates_only_direct_parent_timestamp() {
+        let backend = MemoryBackend::new();
+        let root = CanonicalRoot::Hku("S-1-5-21-1-2-3-1000".into());
+        backend.mount_root(root.clone()).unwrap();
+        let parent = CanonicalPath::new(root, RegView::Bits64, vec![])
+            .unwrap()
+            .join(&"Software".encode_utf16().collect::<Vec<_>>())
+            .unwrap();
+        let child = parent
+            .join(&"Child".encode_utf16().collect::<Vec<_>>())
+            .unwrap();
+        backend.create_key(&parent).unwrap();
+        backend
+            .set_value(
+                &parent,
+                &RawValue {
+                    name: "Keep".encode_utf16().collect(),
+                    data: RegValueData::Dword(7),
+                },
+            )
+            .unwrap();
+        let mut baseline = backend.capture(std::slice::from_ref(&parent)).unwrap();
+        let original_values = baseline.keys[0].values.clone();
+        baseline.keys[0].last_write_time = Some(1);
+
+        backend.create_key(&child).unwrap();
+        let live_meta = backend.get_key_meta(&parent).unwrap();
+        refresh_parent_times(
+            &mut baseline,
+            &backend,
+            &WriteOperation::CreateKey { path: child },
+        )
+        .unwrap();
+
+        assert_eq!(
+            baseline.keys[0].last_write_time,
+            Some(live_meta.last_write_filetime)
+        );
+        assert_eq!(baseline.keys[0].values, original_values);
+    }
 }
