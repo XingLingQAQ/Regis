@@ -196,12 +196,36 @@ fn portable_keyword_scan_populates_portable_entry_and_hits() {
     assert_eq!(selected.name, "ZetaPortable");
     assert!(selected.hit_count >= 1);
     assert!(
+        state.app_filter.include_inferred,
+        "portable scan must enable inferred hits so results are visible and exportable"
+    );
+    assert!(!state.app_filter.visible_hits().is_empty());
+    assert!(
         state
             .app_filter
             .hits
             .iter()
             .any(|hit| hit.path.contains("ZetaPortable"))
     );
+
+    let app_id = selected.id.clone();
+    app.dispatch(&mut state, UiCommand::ExportAppReg(app_id));
+    let mut exported = None;
+    for _ in 0..200 {
+        app.poll(&mut state);
+        for action in app.drain_host_actions() {
+            if let HostAction::Save { contents, .. } = action {
+                exported = Some(contents);
+            }
+        }
+        if exported.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let contents = exported.expect("portable scan export should produce HostAction::Save");
+    let doc = regis_app::reg_file::parse(&contents).unwrap();
+    assert!(!doc.operations.is_empty());
 }
 
 #[test]

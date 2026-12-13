@@ -21,11 +21,12 @@ use crate::{
     CancellationToken, RegistryReader,
     diagnostics::app_footprint::{
         APP_PATHS_SUBKEY, APP_PATHS_WOW64_SUBKEY, APPCOMPAT_LAYERS_SUBKEY, APPCOMPAT_STORE_SUBKEY,
-        AppCatalog, AppScanRoots, CLASSES_SUBKEY, FIREWALL_RULES_SUBKEY, MUICACHE_SUBKEY,
-        SERVICES_SUBKEY, STARTUP_APPROVED_SUBKEYS, STARTUP_SUBKEYS, STARTUP_WOW64_SUBKEYS,
-        UNINSTALL_SUBKEY, UNINSTALL_WOW64_SUBKEY, canonical_path, contains_token_boundary,
-        find_string_value, is_generic_launcher, normalize_windows_dir, publishers_compatible,
-        utf16, value_preview, value_strings,
+        AppCatalog, AppScanRoots, CLASSES_SUBKEY, FIREWALL_RULES_SUBKEY, MAX_CLASSES_DEPTH,
+        MUICACHE_SUBKEY, SERVICES_SUBKEY, STARTUP_APPROVED_SUBKEYS, STARTUP_SUBKEYS,
+        STARTUP_WOW64_SUBKEYS, UNINSTALL_SUBKEY, UNINSTALL_WOW64_SUBKEY, canonical_path,
+        contains_token_boundary, find_string_value, is_generic_launcher,
+        is_skipped_classes_top_key, normalize_windows_dir, publishers_compatible, utf16,
+        value_preview, value_strings,
     },
     diagnostics::registry_index_db::{
         IndexMeta, RegistryIndexDb, StagingIndexWriter, replace_db_file,
@@ -1388,7 +1389,6 @@ fn scan_software_config(
 
     for (pass_idx, (view, subkey)) in [
         (RegView::Bits64, "Software"),
-        (RegView::Bits32, "Software"),
         (RegView::Bits64, r"Software\WOW6432Node"),
     ]
     .into_iter()
@@ -1398,13 +1398,13 @@ fn scan_software_config(
         let base = canonical_path(root, view, subkey)?;
         let Some(vendors) = read_subkey_names_skippable(backend, &base, cancel, cancel_token)?
         else {
-            state.set_task_progress(((pass_idx + 1) * 320) as u32);
+            state.set_task_progress(((pass_idx + 1) * 480) as u32);
             continue;
         };
         let vendor_total = vendors.len().max(1);
         for (vendor_idx, vendor_units) in vendors.into_iter().enumerate() {
             state.set_task_progress(
-                (pass_idx * 320 + (vendor_idx + 1) * 320 / vendor_total) as u32,
+                (pass_idx * 480 + (vendor_idx + 1) * 480 / vendor_total) as u32,
             );
             check_cancel(cancel, cancel_token)?;
             let vendor_name = escape_utf16(&vendor_units);
@@ -2072,29 +2072,6 @@ fn scan_services(
     }
 
     Ok(())
-}
-
-const MAX_CLASSES_DEPTH: usize = 5;
-
-fn is_skipped_classes_top_key(name: &str) -> bool {
-    name.eq_ignore_ascii_case("CLSID")
-        || name.eq_ignore_ascii_case("Interface")
-        || name.eq_ignore_ascii_case("TypeLib")
-        || name.eq_ignore_ascii_case("WOW6432Node")
-        || name.eq_ignore_ascii_case("Installer")
-        || name.eq_ignore_ascii_case("PackagedCom")
-        || name.eq_ignore_ascii_case("ActivatableClasses")
-        || name.eq_ignore_ascii_case("AppID")
-        || name.eq_ignore_ascii_case("DirectShow")
-        || name.eq_ignore_ascii_case("Media Type")
-        || name.eq_ignore_ascii_case("MediaFoundation")
-        || name.eq_ignore_ascii_case("MIME")
-        || name.eq_ignore_ascii_case("Component Categories")
-        || name.eq_ignore_ascii_case("Record")
-        || name.eq_ignore_ascii_case("Extensions")
-        || name.eq_ignore_ascii_case("Local Settings")
-        || name.eq_ignore_ascii_case("VirtualStore")
-        || name.eq_ignore_ascii_case("Component Based Servicing")
 }
 
 fn scan_associations_and_shell(

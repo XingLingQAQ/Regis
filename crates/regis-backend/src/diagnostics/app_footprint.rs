@@ -447,7 +447,6 @@ fn collect_software_config<F: Fn(AppScanProgress) + Sync>(
     for (root, _) in roots.scoped_roots() {
         for (view, subkey) in [
             (RegView::Bits64, "Software"),
-            (RegView::Bits32, "Software"),
             (RegView::Bits64, r"Software\WOW6432Node"),
         ] {
             cancel.check()?;
@@ -916,6 +915,29 @@ fn scan_startup_key<F: Fn(AppScanProgress) + Sync>(
     Ok(())
 }
 
+pub(super) const MAX_CLASSES_DEPTH: usize = 5;
+
+pub(super) fn is_skipped_classes_top_key(name: &str) -> bool {
+    name.eq_ignore_ascii_case("CLSID")
+        || name.eq_ignore_ascii_case("Interface")
+        || name.eq_ignore_ascii_case("TypeLib")
+        || name.eq_ignore_ascii_case("WOW6432Node")
+        || name.eq_ignore_ascii_case("Installer")
+        || name.eq_ignore_ascii_case("PackagedCom")
+        || name.eq_ignore_ascii_case("ActivatableClasses")
+        || name.eq_ignore_ascii_case("AppID")
+        || name.eq_ignore_ascii_case("DirectShow")
+        || name.eq_ignore_ascii_case("Media Type")
+        || name.eq_ignore_ascii_case("MediaFoundation")
+        || name.eq_ignore_ascii_case("MIME")
+        || name.eq_ignore_ascii_case("Component Categories")
+        || name.eq_ignore_ascii_case("Record")
+        || name.eq_ignore_ascii_case("Extensions")
+        || name.eq_ignore_ascii_case("Local Settings")
+        || name.eq_ignore_ascii_case("VirtualStore")
+        || name.eq_ignore_ascii_case("Component Based Servicing")
+}
+
 fn collect_associations_and_shell<F: Fn(AppScanProgress) + Sync>(
     backend: &dyn RegistryReader,
     roots: &AppScanRoots,
@@ -935,12 +957,16 @@ fn collect_associations_and_shell<F: Fn(AppScanProgress) + Sync>(
             continue;
         };
 
-        let mut stack: Vec<CanonicalPath> = Vec::with_capacity(top_children.len());
+        let mut stack: Vec<(CanonicalPath, usize)> = Vec::with_capacity(top_children.len());
         for child in top_children {
-            stack.push(classes_root.join(&child)?);
+            let top_name = escape_utf16(&child);
+            if is_skipped_classes_top_key(&top_name) {
+                continue;
+            }
+            stack.push((classes_root.join(&child)?, 1));
         }
 
-        while let Some(path) = stack.pop() {
+        while let Some((path, depth)) = stack.pop() {
             cancel.check()?;
             if !visited.insert(path.clone()) {
                 continue;
@@ -1006,9 +1032,11 @@ fn collect_associations_and_shell<F: Fn(AppScanProgress) + Sync>(
                 }
             }
 
-            if let Some(children) = read_subkey_names(backend, &path, cancel)? {
+            if depth < MAX_CLASSES_DEPTH
+                && let Some(children) = read_subkey_names(backend, &path, cancel)?
+            {
                 for child in children {
-                    stack.push(path.join(&child)?);
+                    stack.push((path.join(&child)?, depth + 1));
                 }
             }
         }

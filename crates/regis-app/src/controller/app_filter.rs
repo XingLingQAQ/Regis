@@ -505,7 +505,9 @@ impl AppController<'_> {
         let unknown = || AppError::Operation(format!("Unknown application: {app_id}"));
         let entry = state.app_filter.selected_app_entry().ok_or_else(unknown)?;
         if entry.portable {
-            let target = AppFilterTarget::keyword(entry.name.clone());
+            let name = entry.name.clone();
+            state.app_filter.include_inferred = true;
+            let target = AppFilterTarget::keyword(name);
             return self.start_app_scan(target, app_id.to_owned());
         }
 

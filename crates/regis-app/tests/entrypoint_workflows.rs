@@ -646,3 +646,59 @@ mod recovery {
         assert!(app.review_merge(&current).unwrap().is_some());
     }
 }
+
+#[test]
+fn bookmarks_persist_across_restart_and_allow_delete() {
+    let f = Fixture::new();
+    let child = path().join(&"BmChild".encode_utf16().collect::<Vec<_>>()).unwrap();
+    f.memory.create_key(&child).unwrap();
+    {
+        let (mut app, mut state) = f.controller();
+        app.dispatch(&mut state, UiCommand::ToggleBookmark);
+        app.dispatch(
+            &mut state,
+            UiCommand::Navigate(r"HKCU\Software\Fixture\BmChild".into()),
+        );
+        app.dispatch(&mut state, UiCommand::ToggleBookmark);
+        assert_eq!(state.bookmarks.len(), 2);
+    }
+    let (mut app2, mut state2) = f.controller();
+    assert_eq!(state2.bookmarks.len(), 2);
+    let target = state2.bookmarks[1].path.clone();
+    app2.dispatch(&mut state2, UiCommand::Navigate(target.clone()));
+    assert_eq!(state2.path(), target);
+    app2.dispatch(&mut state2, UiCommand::ToggleBookmark);
+    assert_eq!(state2.bookmarks.len(), 1);
+    drop(app2);
+
+    let (_app3, state3) = f.controller();
+    assert_eq!(state3.bookmarks.len(), 1);
+    assert_eq!(state3.bookmarks[0].path, r"HKEY_CURRENT_USER\Software\Fixture");
+}
+
+#[test]
+fn session_tabs_and_views_persist_across_normal_restart() {
+    let f = Fixture::new();
+    let second = path().join(&"TabTwo".encode_utf16().collect::<Vec<_>>()).unwrap();
+    f.memory.create_key(&second).unwrap();
+    let expected_tabs;
+    let expected_active;
+    {
+        let (mut app, mut state) = f.controller();
+        app.dispatch(
+            &mut state,
+            UiCommand::OpenTab(r"HKCU\Software\Fixture\TabTwo".into()),
+        );
+        app.dispatch(&mut state, UiCommand::SetWow64View(true));
+        assert_eq!(state.tabs.len(), 2);
+        expected_tabs = app.restart_tabs(&state);
+        expected_active = state.active_tab;
+    }
+    let mut opts = f.options();
+    opts.initial = regis_app::cli::GuiOptions::default();
+    let (app2, state2) = AppController::new(&f.router, opts).unwrap();
+    assert_eq!(state2.tabs.len(), 2);
+    assert_eq!(state2.active_tab, expected_active);
+    assert_eq!(app2.restart_tabs(&state2), expected_tabs);
+    assert!(state2.view_32);
+}

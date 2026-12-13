@@ -922,3 +922,50 @@ fn app_paths_merges_chrome_into_google_chrome_and_skips_windows_system_stubs() {
         Some(r"C:\Program Files\Google\Chrome\Application")
     );
 }
+
+#[test]
+fn portable_scan_skips_heavy_classes_subtrees_and_avoids_duplicate_software_views() {
+    let backend = MemoryBackend::new();
+    backend.mount_root(CanonicalRoot::Hklm).unwrap();
+    backend.mount_root(CanonicalRoot::Hku(TEST_SID.into())).unwrap();
+
+    // Portable software config under HKCU\Software
+    let portable = hkcu(RegView::Bits64, r"Software\AcmePortable");
+    seed(&backend, &portable);
+    backend
+        .set_value(&portable, &value("Version", RegValueData::string("1.0")))
+        .unwrap();
+
+    // Heavy COM/CLSID subtree under HKLM\Software\Classes must be skipped
+    let clsid_entry = hklm(
+        RegView::Bits64,
+        r"Software\Classes\CLSID\{11111111-1111-1111-1111-111111111111}\InprocServer32",
+    );
+    seed(&backend, &clsid_entry);
+    backend
+        .set_value(
+            &clsid_entry,
+            &value("", RegValueData::string(r"C:\Portable\AcmePortable\com.dll")),
+        )
+        .unwrap();
+
+    let roots = AppScanRoots::with_user_sid(TEST_SID);
+    let target = AppFilterTarget::keyword("AcmePortable");
+    let items = AppFootprintCollector::collect_with_roots(
+        &backend,
+        &roots,
+        &Shield::new(),
+        &target,
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .unwrap();
+
+    assert_eq!(
+        items.len(),
+        1,
+        "expected only the 64-bit HKCU Software key (no CLSID scan, no duplicate 32-bit view), got: {items:?}"
+    );
+    assert_eq!(items[0].path.view, RegView::Bits64);
+    assert_eq!(items[0].path, portable);
+}

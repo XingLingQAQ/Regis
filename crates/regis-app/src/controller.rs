@@ -6,6 +6,7 @@ pub use recovery::{RecoveryProposal, RecoveryReview};
 mod mcp;
 mod modes;
 mod navigation;
+mod persistence;
 mod recordings;
 mod result_navigation;
 mod submission;
@@ -286,6 +287,15 @@ impl<'a> AppController<'a> {
         let mcp_server = Arc::new(McpServer::from_dispatcher(dispatcher));
         let (tx, receiver) = mpsc::channel();
         let wake = Wake::default();
+        if options.initial.path.is_none()
+            && options.initial.tabs.is_empty()
+            && backend.remote.is_none()
+            && let Some(saved) = persistence::load_session(&options.directory)?
+        {
+            options.initial.tabs = saved.tabs.iter().map(|tab| tab.path.clone()).collect();
+            options.initial.tab_views = saved.tabs.iter().map(|tab| tab.view).collect();
+            options.initial.active_tab = Some(saved.active_tab);
+        }
         if options.initial.path.is_none() && !options.initial.tabs.is_empty() {
             options.initial.path = Some(RegPath::parse(&options.initial.tabs.remove(0))?);
         }
@@ -374,8 +384,14 @@ impl<'a> AppController<'a> {
             #[cfg(windows)]
             recording_watchers: vec![],
         };
+        let bookmarks = if this.backend.remote.is_none() {
+            persistence::load_bookmarks(&this.directory)?
+        } else {
+            Vec::new()
+        };
         let mut state = UiState {
             tabs: vec![TabState::new(1, initial.to_string())],
+            bookmarks,
             privilege_level: options.privilege,
             read_only_lock: true,
             recipes: builtin_recipes()
@@ -557,6 +573,25 @@ impl<'a> AppController<'a> {
             _ => None,
         };
         let submission = submission::Submission::capture(&command, state);
+        let should_persist_session = matches!(
+            &command,
+            UiCommand::Navigate(_)
+                | UiCommand::NavigateToValue { .. }
+                | UiCommand::NavigateResult { .. }
+                | UiCommand::Back
+                | UiCommand::Forward
+                | UiCommand::Up
+                | UiCommand::ToggleMirrorHive
+                | UiCommand::ToggleMirrorWow64
+                | UiCommand::SetWow64View(_)
+                | UiCommand::NewTab
+                | UiCommand::OpenTab(_)
+                | UiCommand::SwitchTab(_)
+                | UiCommand::CloseTab(_)
+                | UiCommand::DuplicateTab(_)
+                | UiCommand::CloseOtherTabs(_)
+                | UiCommand::CloseTabsToRight(_)
+        );
         let old_id = self.confirmation.as_ref().map(|c| c.guard.request_id);
         if let Err(error) = self.execute_command(state, command) {
             if let Some(kind) = diagnostic_kind {
@@ -571,10 +606,23 @@ impl<'a> AppController<'a> {
                 submission.finish(state, Err(Some(error.to_string())));
             }
             self.report_error(state, &error);
-        } else if let Some(confirmation) = self.confirmation.as_mut()
-            && Some(confirmation.guard.request_id) != old_id
-        {
-            confirmation.submission = submission;
+        } else {
+            if let Some(confirmation) = self.confirmation.as_mut()
+                && Some(confirmation.guard.request_id) != old_id
+            {
+                confirmation.submission = submission;
+            }
+            if should_persist_session
+                && self.backend.remote.is_none()
+                && self.overlay.is_none()
+                && let Err(error) = persistence::save_session(
+                    &self.directory,
+                    &self.restart_tabs(state),
+                    state.active_tab,
+                )
+            {
+                self.report_error(state, &error);
+            }
         }
         self.sync_history(state);
     }
@@ -675,6 +723,9 @@ impl<'a> AppController<'a> {
                         label: RegPath::parse(&path)?.leaf().into(),
                         path,
                     });
+                }
+                if self.backend.remote.is_none() {
+                    persistence::save_bookmarks(&self.directory, &state.bookmarks)?;
                 }
             }
             UiCommand::ApplyValueEdit { path, value } => {
